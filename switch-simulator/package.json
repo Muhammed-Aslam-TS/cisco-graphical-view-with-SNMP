@@ -1,0 +1,14 @@
+{
+  "name": "virtual-cisco-c1300-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Virtual Cisco Catalyst 1300 (C1300-24P-4G) SNMPv3/v2c Switch Simulator & Control Panel",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "start:backend": "npm --prefix backend start",
+    "build:frontend": "npm --prefix frontend run build",
+    "test": "npm --prefix backend test"
+  }
+}

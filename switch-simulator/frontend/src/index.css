@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: #060a14;
+    color: #f1f5f9;
+  }
+}
+
+.sim-panel {
+  @apply bg-[#0e1525]/95 border border-slate-800 rounded-xl shadow-lg;
+}

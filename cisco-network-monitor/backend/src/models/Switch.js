@@ -1,0 +1,80 @@
+import mongoose from 'mongoose';
+
+const switchSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    managementIp: { type: String, required: true, unique: true, trim: true },
+    vendor: { type: String, default: 'Cisco' },
+    series: { type: String, default: 'Catalyst 1300' },
+    model: { type: String, default: 'C1300-24P-4G' },
+    status: {
+      type: String,
+      enum: ['online', 'offline', 'degraded', 'unknown'],
+      default: 'unknown',
+      index: true,
+    },
+    pollingEnabled: { type: Boolean, default: true },
+    pollingIntervals: {
+      portStatusMs: { type: Number, default: 5000, min: 2000, max: 300000 },
+      trafficMs: { type: Number, default: 5000, min: 2000, max: 300000 },
+      healthMs: { type: Number, default: 30000, min: 5000, max: 600000 },
+      poeMs: { type: Number, default: 30000, min: 5000, max: 600000 },
+      macMs: { type: Number, default: 30000, min: 5000, max: 600000 },
+      vlanMs: { type: Number, default: 60000, min: 10000, max: 600000 },
+      lldpMs: { type: Number, default: 60000, min: 10000, max: 600000 },
+    },
+    snmpConfigId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'SNMPConfiguration',
+      required: true,
+    },
+    capabilities: {
+      discoveredAt: { type: Date, default: null },
+      hasIfXTable: { type: Boolean, default: null },
+      hasBridgeMib: { type: Boolean, default: null },
+      hasQBridgeMib: { type: Boolean, default: null },
+      hasLldpMib: { type: Boolean, default: null },
+      hasPoeMib: { type: Boolean, default: null },
+      hasEntityMib: { type: Boolean, default: null },
+      hasIpNetToMedia: { type: Boolean, default: null },
+      hasCiscoEnvMon: { type: Boolean, default: null },
+      unsupportedOids: [{ type: String }],
+    },
+    systemInfo: {
+      sysDescr: { type: String, default: null },
+      sysObjectID: { type: String, default: null },
+      sysUpTimeTicks: { type: Number, default: null },
+      sysUpTimeFormatted: { type: String, default: null },
+      sysName: { type: String, default: null },
+      sysLocation: { type: String, default: null },
+      sysContact: { type: String, default: null },
+      serialNumber: { type: String, default: null },
+      firmwareVersion: { type: String, default: null },
+      hardwareModelDetected: { type: String, default: null },
+    },
+    health: {
+      cpuPercent: { type: Number, default: null },
+      memoryPercent: { type: Number, default: null },
+      temperatureC: { type: Number, default: null },
+      poeBudgetWatts: { type: Number, default: null },
+      poeAllocatedWatts: { type: Number, default: null },
+      poeConsumedWatts: { type: Number, default: null },
+      poeAvailableWatts: { type: Number, default: null },
+      poeStatus: { type: String, default: 'unsupported' },
+    },
+    portSummary: {
+      total: { type: Number, default: 0 },
+      up: { type: Number, default: 0 },
+      down: { type: Number, default: 0 },
+      disabled: { type: Number, default: 0 },
+      warning: { type: Number, default: 0 },
+    },
+    lastPolledAt: { type: Date, default: null },
+    lastSuccessAt: { type: Date, default: null },
+    lastError: { type: String, default: null },
+    consecutiveFailures: { type: Number, default: 0 },
+  },
+  { timestamps: true }
+);
+
+export const Switch = mongoose.model('Switch', switchSchema);
