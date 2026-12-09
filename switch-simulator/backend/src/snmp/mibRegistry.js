@@ -54,6 +54,7 @@ export class SimulatorMibRegistry {
     this.mib = mib;
     this.state = state;
     this.dynamicKeys = {
+      ipAddr: new Set(),
       dot1qVlanStatic: new Set(),
       dot1qVlanCurrent: new Set(),
       dot1qTpFdb: new Set(),
@@ -107,6 +108,19 @@ export class SimulatorMibRegistry {
   }
 
   _registerIpMib() {
+    this.mib.registerProvider({
+      name: 'ipAddrEntry',
+      type: snmp.MibProviderType.Table,
+      oid: '1.3.6.1.2.1.4.20.1',
+      maxAccess: snmp.MaxAccess['read-only'],
+      tableColumns: [
+        { number: 1, name: 'ipAdEntAddr', type: snmp.ObjectType.IpAddress, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 2, name: 'ipAdEntIfIndex', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 3, name: 'ipAdEntNetMask', type: snmp.ObjectType.IpAddress, maxAccess: snmp.MaxAccess['read-only'] },
+      ],
+      tableIndex: [{ columnName: 'ipAdEntAddr' }],
+    });
+
     this.mib.registerProvider({
       name: 'ipNetToMediaEntry',
       type: snmp.MibProviderType.Table,
@@ -618,6 +632,18 @@ export class SimulatorMibRegistry {
     }
     this._reconcileTable('dot1qVlanStaticEntry', this.dynamicKeys.dot1qVlanStatic, staticRows);
     this._reconcileTable('dot1qVlanCurrentEntry', this.dynamicKeys.dot1qVlanCurrent, currentRows);
+
+    // Switch L3 Interface IPs (IP-MIB ipAddrTable)
+    const ipAddrRows = [];
+    for (const port of this.state.ports) {
+      if (!port.interfaceIp) continue;
+      ipAddrRows.push({
+        key: JSON.stringify([port.interfaceIp]),
+        index: [port.interfaceIp],
+        values: [port.interfaceIp, port.ifIndex, '255.255.255.0'],
+      });
+    }
+    this._reconcileTable('ipAddrEntry', this.dynamicKeys.ipAddr, ipAddrRows);
 
     // MAC & ARP entries (only on operStatus === 'up' ports)
     const qFdbRows = [];

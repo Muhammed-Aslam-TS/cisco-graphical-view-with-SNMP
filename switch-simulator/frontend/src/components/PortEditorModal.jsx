@@ -13,6 +13,8 @@ export default function PortEditorModal({ port, vlans = [], onClose, onUpdated }
   const [errorRatePerSec, setErrorRatePerSec] = useState(0);
   const [poeConsumed, setPoeConsumed] = useState(0);
   const [poeFault, setPoeFault] = useState(false);
+  const [interfaceIp, setInterfaceIp] = useState('');
+  const [connectedIp, setConnectedIp] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -26,6 +28,8 @@ export default function PortEditorModal({ port, vlans = [], onClose, onUpdated }
     setErrorRatePerSec(port.errorRatePerSec || 0);
     setPoeConsumed(port.poe?.consumedWatts || 0);
     setPoeFault(Boolean(port.poe?.fault));
+    setInterfaceIp(port.interfaceIp || '');
+    setConnectedIp(port.connectedIp || '');
   }, [port]);
 
   if (!port) return null;
@@ -52,6 +56,8 @@ export default function PortEditorModal({ port, vlans = [], onClose, onUpdated }
             ? { inBps: Number(customInMbps) * 1e6, outBps: Number(customOutMbps) * 1e6 }
             : undefined,
         injectErrors: { errorRatePerSec: Number(errorRatePerSec) },
+        interfaceIp: interfaceIp.trim() || null,
+        connectedIp: connectedIp.trim() || null,
         ...(port.poe?.supported
           ? {
               poe: {
@@ -170,6 +176,28 @@ export default function PortEditorModal({ port, vlans = [], onClose, onUpdated }
                 <option value="half">Half Duplex</option>
                 <option value="unknown">Unknown</option>
               </select>
+            </div>
+
+            <div>
+              <label className="block text-slate-400 mb-1">Switch Port IP (L3 IP-MIB)</label>
+              <input
+                type="text"
+                value={interfaceIp}
+                onChange={(e) => setInterfaceIp(e.target.value)}
+                placeholder="e.g. 192.168.10.1 (optional)"
+                className="w-full px-3 py-2 rounded-lg bg-navy-950 border border-slate-700 text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-400 mb-1">Connected Device IP (ARP / LLDP)</label>
+              <input
+                type="text"
+                value={connectedIp}
+                onChange={(e) => setConnectedIp(e.target.value)}
+                placeholder="e.g. 192.168.10.20"
+                className="w-full px-3 py-2 rounded-lg bg-navy-950 border border-slate-700 text-white font-mono"
+              />
             </div>
 
             <div>

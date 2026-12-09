@@ -74,6 +74,8 @@ function usePortBankLabelTexture() {
   }, []);
 }
 
+const NO_RAYCAST = () => null;
+
 function PortLed({ ledState, hasTrafficActivity, position }) {
   const matRef = useRef();
   const baseColor = LED_HEX[ledState] || LED_HEX.grey;
@@ -92,7 +94,7 @@ function PortLed({ ledState, hasTrafficActivity, position }) {
   });
 
   return (
-    <mesh position={position}>
+    <mesh position={position} raycast={NO_RAYCAST}>
       <boxGeometry args={[0.075, 0.036, 0.03]} />
       <meshStandardMaterial
         ref={matRef}
@@ -105,64 +107,82 @@ function PortLed({ ledState, hasTrafficActivity, position }) {
   );
 }
 
-function Rj45Port3D({ port, position, isTopRow, isSelected, onSelect }) {
-  const [hovered, setHovered] = useState(false);
-
+function Rj45Port3D({ port, position, isTopRow, isSelected, isHovered, onHover, onSelect }) {
+  const downRef = useRef(null);
   const ledY = isTopRow ? 0.14 : -0.14;
   const tabY = isTopRow ? 0.068 : -0.068;
 
   return (
-    <group
-      position={position}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(port);
-      }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setHovered(true);
-        document.body.style.cursor = 'pointer';
-      }}
-      onPointerOut={() => {
-        setHovered(false);
-        document.body.style.cursor = 'auto';
-      }}
-    >
+    <group position={position}>
+      {/* Single stable hitbox covering entire socket & LED; decorative children ignore raycasts */}
+      <mesh
+        position={[0, 0, 0.06]}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          downRef.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          e.stopPropagation();
+          if (!downRef.current) return;
+          const dx = e.clientX - downRef.current.x;
+          const dy = e.clientY - downRef.current.y;
+          downRef.current = null;
+          if (Math.hypot(dx, dy) < 8) {
+            onSelect(port);
+          }
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          onHover(port);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={(e) => {
+          e.stopPropagation();
+          onHover(null);
+          document.body.style.cursor = 'auto';
+        }}
+      >
+        <boxGeometry args={[0.29, 0.28, 0.14]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
       {/* Metallic RJ45 outer shield collar */}
-      <mesh position={[0, 0, 0.015]}>
+      <mesh position={[0, 0, 0.015]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.24, 0.21, 0.06]} />
         <meshStandardMaterial
-          color={isSelected ? '#00bceb' : hovered ? '#94a3b8' : '#64748b'}
+          color={isSelected ? '#00bceb' : isHovered ? '#bae6fd' : '#64748b'}
+          emissive={isHovered || isSelected ? '#00bceb' : '#000000'}
+          emissiveIntensity={isHovered ? 0.45 : isSelected ? 0.35 : 0}
           metalness={0.85}
           roughness={0.28}
         />
       </mesh>
 
       {/* Dark recessed port cavity */}
-      <mesh position={[0, 0, 0.035]}>
+      <mesh position={[0, 0, 0.035]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.19, 0.155, 0.04]} />
         <meshStandardMaterial color="#05080f" roughness={0.9} metalness={0.1} />
       </mesh>
 
       {/* RJ45 latch notch */}
-      <mesh position={[0, tabY, 0.038]}>
+      <mesh position={[0, tabY, 0.038]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.075, 0.035, 0.038]} />
         <meshStandardMaterial color="#020408" roughness={0.9} />
       </mesh>
 
       {/* Gold contact pins inside socket */}
       {[-0.05, -0.025, 0, 0.025, 0.05].map((px) => (
-        <mesh key={px} position={[px, isTopRow ? -0.045 : 0.045, 0.045]}>
+        <mesh key={px} position={[px, isTopRow ? -0.045 : 0.045, 0.045]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.01, 0.03, 0.02]} />
           <meshStandardMaterial color="#eab308" metalness={0.9} roughness={0.2} />
         </mesh>
       ))}
 
-      {/* Selection outline glow */}
-      {isSelected && (
-        <mesh position={[0, 0, 0.05]}>
-          <boxGeometry args={[0.26, 0.23, 0.01]} />
-          <meshBasicMaterial color="#00bceb" wireframe />
+      {/* Hover / Selection highlight frame */}
+      {(isSelected || isHovered) && (
+        <mesh position={[0, 0, 0.055]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.27, 0.24, 0.01]} />
+          <meshBasicMaterial color={isSelected ? '#00bceb' : '#38bdf8'} wireframe />
         </mesh>
       )}
 
@@ -172,84 +192,83 @@ function Rj45Port3D({ port, position, isTopRow, isSelected, onSelect }) {
         hasTrafficActivity={port.hasTrafficActivity}
         position={[0, ledY, 0.045]}
       />
-
-      {hovered && (
-        <Html distanceFactor={8} position={[0, 0.34, 0.1]} center>
-          <div className="pointer-events-none whitespace-nowrap rounded-lg bg-navy-950/95 border border-cisco-cyan/40 px-2.5 py-1.5 text-[11px] shadow-xl">
-            <div className="font-semibold text-white">
-              {port.name} <span className="text-slate-400">(#{port.portNumber})</span>
-            </div>
-            <div className="text-slate-300 font-mono text-[10px]">
-              {port.operStatus?.toUpperCase()} • {formatSpeed(port.speedBps)} • ↓{formatBps(port.inBps)} ↑
-              {formatBps(port.outBps)}
-            </div>
-          </div>
-        </Html>
-      )}
     </group>
   );
 }
 
-function SfpPort3D({ port, position, isSelected, onSelect }) {
-  const [hovered, setHovered] = useState(false);
+function SfpPort3D({ port, position, isSelected, isHovered, onHover, onSelect }) {
+  const downRef = useRef(null);
 
   return (
-    <group
-      position={position}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(port);
-      }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setHovered(true);
-        document.body.style.cursor = 'pointer';
-      }}
-      onPointerOut={() => {
-        setHovered(false);
-        document.body.style.cursor = 'auto';
-      }}
-    >
+    <group position={position}>
+      {/* Single stable hitbox for SFP port */}
+      <mesh
+        position={[0, 0, 0.06]}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          downRef.current = { x: e.clientX, y: e.clientY };
+        }}
+        onPointerUp={(e) => {
+          e.stopPropagation();
+          if (!downRef.current) return;
+          const dx = e.clientX - downRef.current.x;
+          const dy = e.clientY - downRef.current.y;
+          downRef.current = null;
+          if (Math.hypot(dx, dy) < 8) {
+            onSelect(port);
+          }
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          onHover(port);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={(e) => {
+          e.stopPropagation();
+          onHover(null);
+          document.body.style.cursor = 'auto';
+        }}
+      >
+        <boxGeometry args={[0.34, 0.32, 0.16]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
       {/* SFP cage housing */}
-      <mesh position={[0, 0, 0.02]}>
+      <mesh position={[0, 0, 0.02]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.26, 0.22, 0.08]} />
         <meshStandardMaterial
-          color={isSelected ? '#00bceb' : hovered ? '#cbd5e1' : '#94a3b8'}
+          color={isSelected ? '#00bceb' : isHovered ? '#e0f2fe' : '#94a3b8'}
+          emissive={isHovered || isSelected ? '#00bceb' : '#000000'}
+          emissiveIntensity={isHovered ? 0.45 : isSelected ? 0.35 : 0}
           metalness={0.9}
           roughness={0.22}
         />
       </mesh>
 
       {/* SFP transceiver cavity */}
-      <mesh position={[0, 0, 0.048]}>
+      <mesh position={[0, 0, 0.048]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.20, 0.16, 0.04]} />
         <meshStandardMaterial color="#070b14" roughness={0.85} />
       </mesh>
 
       {/* SFP bail latch bar */}
-      <mesh position={[0, -0.075, 0.07]}>
+      <mesh position={[0, -0.075, 0.07]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.18, 0.02, 0.02]} />
         <meshStandardMaterial color="#00bceb" metalness={0.6} roughness={0.35} />
       </mesh>
+
+      {(isSelected || isHovered) && (
+        <mesh position={[0, 0, 0.085]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.29, 0.25, 0.01]} />
+          <meshBasicMaterial color={isSelected ? '#00bceb' : '#38bdf8'} wireframe />
+        </mesh>
+      )}
 
       <PortLed
         ledState={port.ledState}
         hasTrafficActivity={port.hasTrafficActivity}
         position={[0, 0.155, 0.05]}
       />
-
-      {hovered && (
-        <Html distanceFactor={8} position={[0, 0.34, 0.1]} center>
-          <div className="pointer-events-none whitespace-nowrap rounded-lg bg-navy-950/95 border border-cisco-cyan/40 px-2.5 py-1.5 text-[11px] shadow-xl">
-            <div className="font-semibold text-white">
-              SFP {port.name} <span className="text-cisco-cyan">(#{port.portNumber})</span>
-            </div>
-            <div className="text-slate-300 font-mono text-[10px]">
-              {port.operStatus?.toUpperCase()} • {formatSpeed(port.speedBps)} • ↓{formatBps(port.inBps)}
-            </div>
-          </div>
-        </Html>
-      )}
     </group>
   );
 }
@@ -275,26 +294,39 @@ function StatusIndicatorLed({ label, colorHex, position }) {
 }
 
 function CameraRig({ cameraPreset, controlsRef }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
 
   useEffect(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    const halfFovRad = THREE.MathUtils.degToRad((camera.fov || 40) / 2);
+    // Total switch width including rack ears is ~10.4; 5.55 half-width adds comfortable side margin
+    const fitDistance = 5.55 / (Math.tan(halfFovRad) * Math.max(0.8, aspect));
+    const fullFrontZ = Math.max(8.5, 2.25 + fitDistance);
+
     const presets = {
-      front: { pos: [0, 0.25, 6.4], target: [0, 0, 0] },
-      angled: { pos: [3.2, 1.85, 6.2], target: [0.2, 0, 0] },
-      sfp: { pos: [3.8, 0.4, 3.3], target: [3.7, 0, 0] },
+      front: { pos: [0, 0.15, fullFrontZ], target: [0, 0, 0.5] },
+      angled: { pos: [2.2, 1.45, fullFrontZ * 1.04], target: [0, 0, 0.5] },
+      sfp: { pos: [3.6, 0.35, 4.6], target: [3.6, 0, 1.5] },
     };
-    const p = presets[cameraPreset] || presets.angled;
+    const p = presets[cameraPreset] || presets.front;
     camera.position.set(...p.pos);
     if (controlsRef.current) {
       controlsRef.current.target.set(...p.target);
       controlsRef.current.update();
     }
-  }, [cameraPreset, camera, controlsRef]);
+  }, [cameraPreset, camera, controlsRef, size.width, size.height]);
 
   return null;
 }
 
-function Catalyst1300Model({ switchData, ports, selectedIfIndex, onSelectPort }) {
+function Catalyst1300Model({
+  switchData,
+  ports,
+  selectedIfIndex,
+  hoveredIfIndex,
+  onHoverPort,
+  onSelectPort,
+}) {
   const brandTexture = useChassisLabelTexture(
     switchData?.model || 'C1300-24P-4G',
     switchData?.managementIp || ''
@@ -449,6 +481,8 @@ function Catalyst1300Model({ switchData, ports, selectedIfIndex, onSelectPort })
             position={[x, y, 2.2]}
             isTopRow={isTopRow}
             isSelected={selectedIfIndex === port.ifIndex}
+            isHovered={hoveredIfIndex === port.ifIndex}
+            onHover={onHoverPort}
             onSelect={onSelectPort}
           />
         );
@@ -469,6 +503,8 @@ function Catalyst1300Model({ switchData, ports, selectedIfIndex, onSelectPort })
             port={port}
             position={[x, 0, 2.2]}
             isSelected={selectedIfIndex === port.ifIndex}
+            isHovered={hoveredIfIndex === port.ifIndex}
+            onHover={onHoverPort}
             onSelect={onSelectPort}
           />
         );
@@ -478,8 +514,21 @@ function Catalyst1300Model({ switchData, ports, selectedIfIndex, onSelectPort })
 }
 
 export default function Switch3DViewer({ switchData, ports, selectedIfIndex, onSelectPort }) {
-  const [cameraPreset, setCameraPreset] = useState('angled');
+  const [cameraPreset, setCameraPreset] = useState('front');
+  const [hoveredPort, setHoveredPort] = useState(null);
   const controlsRef = useRef();
+
+  const physicalPorts = useMemo(
+    () =>
+      (ports || [])
+        .filter((p) => p.isPhysical)
+        .sort((a, b) => (a.portNumber ?? a.ifIndex) - (b.portNumber ?? b.ifIndex)),
+    [ports]
+  );
+
+  const liveHovered = hoveredPort
+    ? physicalPorts.find((p) => p.ifIndex === hoveredPort.ifIndex) || hoveredPort
+    : null;
 
   return (
     <div className="enterprise-panel overflow-hidden relative">
@@ -538,7 +587,38 @@ export default function Switch3DViewer({ switchData, ports, selectedIfIndex, onS
       </div>
 
       <div className="h-[360px] md:h-[420px] w-full bg-gradient-to-b from-[#070d1a] via-[#0a1324] to-[#060a14] relative">
-        <Canvas shadows dpr={[1, 2]} camera={{ position: [3.2, 1.85, 6.2], fov: 36 }}>
+        {/* Non-blocking HUD readout in top-left corner so hovered tooltips never obscure neighboring ports */}
+        {liveHovered && (
+          <div className="pointer-events-none absolute top-3 left-4 z-10 rounded-lg bg-navy-950/95 border border-cisco-cyan/50 px-3 py-2 text-xs shadow-xl backdrop-blur-sm">
+            <div className="flex items-center gap-2 font-semibold text-white">
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{ backgroundColor: LED_HEX[liveHovered.ledState] || LED_HEX.grey }}
+              />
+              <span>
+                {liveHovered.portType === 'sfp' ? 'SFP ' : ''}
+                {liveHovered.name}
+              </span>
+              <span className="text-slate-400 font-mono">(#{liveHovered.portNumber})</span>
+              {liveHovered.connectedHostnames?.[0] && (
+                <span className="text-cisco-cyan font-normal">• {liveHovered.connectedHostnames[0]}</span>
+              )}
+            </div>
+            <div className="text-slate-300 font-mono text-[11px] mt-0.5">
+              {liveHovered.operStatus?.toUpperCase()} • {formatSpeed(liveHovered.speedBps)} • ↓
+              {formatBps(liveHovered.inBps)} ↑{formatBps(liveHovered.outBps)}
+            </div>
+            <div className="text-[11px] font-mono text-sky-300 mt-0.5">
+              {liveHovered.interfaceIp ? `Port IP: ${liveHovered.interfaceIp} • ` : ''}
+              IP:{' '}
+              {liveHovered.connectedIps?.length
+                ? liveHovered.connectedIps.join(', ')
+                : 'None learned'}
+            </div>
+          </div>
+        )}
+
+        <Canvas shadows dpr={[1, 2]} camera={{ position: [0, 0.15, 9.2], fov: 40 }}>
           <color attach="background" args={['#070d1a']} />
           <ambientLight intensity={0.7} />
           <directionalLight position={[5, 8, 7]} intensity={1.8} castShadow shadow-mapSize={[1024, 1024]} />
@@ -549,6 +629,8 @@ export default function Switch3DViewer({ switchData, ports, selectedIfIndex, onS
             switchData={switchData}
             ports={ports}
             selectedIfIndex={selectedIfIndex}
+            hoveredIfIndex={liveHovered?.ifIndex ?? null}
+            onHoverPort={setHoveredPort}
             onSelectPort={onSelectPort}
           />
 
@@ -558,18 +640,50 @@ export default function Switch3DViewer({ switchData, ports, selectedIfIndex, onS
             enableDamping
             dampingFactor={0.08}
             minDistance={2.2}
-            maxDistance={12}
+            maxDistance={20}
             maxPolarAngle={Math.PI * 0.62}
             minPolarAngle={Math.PI * 0.2}
           />
           <CameraRig cameraPreset={cameraPreset} controlsRef={controlsRef} />
         </Canvas>
 
-        <div className="absolute bottom-3 left-4 flex items-center gap-2 text-[11px] text-slate-400 bg-navy-950/80 px-2.5 py-1 rounded border border-slate-800">
+        <div className="pointer-events-none absolute bottom-3 left-4 flex items-center gap-2 text-[11px] text-slate-400 bg-navy-950/80 px-2.5 py-1 rounded border border-slate-800">
           <ZoomIn className="w-3.5 h-3.5 text-cisco-cyan" />
           <span>24x GE RJ-45 + 4x SFP Uplinks • Blinking LEDs indicate real counter delta &gt; 0</span>
         </div>
       </div>
+
+      {/* Quick 28-port selector bar for effortless 1-click selection */}
+      {physicalPorts.length > 0 && (
+        <div className="px-4 py-2.5 border-t border-slate-800/80 bg-navy-900/60 flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-mono uppercase text-slate-400 mr-1">Quick Select:</span>
+          {physicalPorts.map((p) => {
+            const isSel = selectedIfIndex === p.ifIndex;
+            const isHov = liveHovered?.ifIndex === p.ifIndex;
+            const dotColor = LED_HEX[p.ledState] || LED_HEX.grey;
+            return (
+              <button
+                key={p.ifIndex}
+                type="button"
+                onMouseEnter={() => setHoveredPort(p)}
+                onMouseLeave={() => setHoveredPort(null)}
+                onClick={() => onSelectPort(p)}
+                title={`${p.name} • ${p.operStatus} • ${p.interfaceIp || p.connectedIp || 'No IP'}`}
+                className={`px-2 py-1 rounded text-[11px] font-mono flex items-center gap-1 border transition ${
+                  isSel
+                    ? 'bg-cisco-cyan/20 text-cisco-cyan border-cisco-cyan/60'
+                    : isHov
+                    ? 'bg-slate-800 text-white border-sky-400/50'
+                    : 'bg-charcoal-900 text-slate-300 border-slate-800 hover:border-slate-600'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: dotColor }} />
+                <span>{p.portType === 'sfp' ? `S${p.portNumber}` : p.portNumber ?? p.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

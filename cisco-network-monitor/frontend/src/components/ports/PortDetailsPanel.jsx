@@ -46,7 +46,28 @@ export default function PortDetailsPanel({ port, onClose }) {
             value={port.duplex === 'unsupported' ? 'Unsupported by MIB' : port.duplex}
             mono
           />
-          <Row label="MAC Address" value={port.macAddress || 'Unavailable'} mono />
+          <Row label="Interface MAC" value={port.macAddress || 'Unavailable'} mono />
+          <Row
+            label="Switch Port IP (L3)"
+            value={port.interfaceIp || 'None (L2 Switchport)'}
+            mono
+            highlight={port.interfaceIp ? 'cyan' : undefined}
+          />
+          <Row
+            label="Connected IP(s)"
+            value={port.connectedIps?.length ? port.connectedIps.join(', ') : 'None learned'}
+            mono
+            highlight={port.connectedIps?.length ? 'cyan' : undefined}
+          />
+          <Row
+            label="Connected Device"
+            value={port.connectedHostnames?.length ? port.connectedHostnames.join(', ') : 'Unavailable'}
+          />
+          <Row
+            label="Learned MAC(s)"
+            value={port.connectedMacs?.length ? port.connectedMacs.join(', ') : 'None'}
+            mono
+          />
         </section>
 
         <section className="enterprise-panel-subtle p-4 space-y-2.5">

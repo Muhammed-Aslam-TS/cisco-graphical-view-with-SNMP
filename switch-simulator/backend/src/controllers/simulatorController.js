@@ -17,12 +17,22 @@ const downSchema = z
   })
   .optional();
 
+const ipv4OrEmpty = z
+  .union([
+    z.string().regex(/^(\d{1,3}\.){3}\d{1,3}$/, 'Invalid IPv4 address'),
+    z.literal(''),
+    z.null(),
+  ])
+  .optional();
+
 const updatePortSchema = z.object({
   adminStatus: z.enum(['up', 'down']).optional(),
   linkConnected: z.boolean().optional(),
   speedMbps: z.number().int().optional(),
   duplex: z.enum(['full', 'half', 'unknown']).optional(),
   vlanId: z.number().int().min(1).max(4094).optional(),
+  interfaceIp: ipv4OrEmpty,
+  connectedIp: ipv4OrEmpty,
   trafficProfile: z.enum(['idle', 'low', 'normal', 'heavy', 'custom']).optional(),
   customRateBps: z
     .object({
@@ -266,6 +276,12 @@ export function createSimulatorController({ state, snmpAgent, trafficEngine }) {
         if (body.speedMbps !== undefined) port = state.setPortSpeed(id, body.speedMbps);
         if (body.duplex !== undefined) port = state.setPortDuplex(id, body.duplex);
         if (body.vlanId !== undefined) port = state.setPortVlan(id, body.vlanId);
+        if (body.interfaceIp !== undefined || body.connectedIp !== undefined) {
+          port = state.setPortIps(id, {
+            interfaceIp: body.interfaceIp,
+            connectedIp: body.connectedIp,
+          });
+        }
         if (body.trafficProfile !== undefined) {
           port = state.setPortTraffic(id, body.trafficProfile, body.customRateBps);
         }

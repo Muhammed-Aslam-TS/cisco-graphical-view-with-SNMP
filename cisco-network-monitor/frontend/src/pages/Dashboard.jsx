@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Plus, ServerCrash } from 'lucide-react';
-import SummaryCards from '../components/dashboard/SummaryCards';
 import Switch3DViewer from '../components/switch3d/Switch3DViewer';
 import SwitchHealthAnalytics from '../components/charts/SwitchHealthAnalytics';
+import SwitchBandwidthChart from '../components/charts/SwitchBandwidthChart';
 import PortDetailsPanel from '../components/ports/PortDetailsPanel';
 import AddSwitchModal from '../components/switch/AddSwitchModal';
 import { useNetwork } from '../context/NetworkContext';
@@ -12,7 +12,6 @@ import { formatRelativeTime } from '../utils/formatters';
 
 export default function Dashboard() {
   const {
-    summary,
     switches,
     selectedSwitchId,
     setSelectedSwitchId,
@@ -85,8 +84,6 @@ export default function Dashboard() {
           {error}
         </div>
       )}
-
-      <SummaryCards summary={summary} />
 
       {switches.length === 0 ? (
         <div className="enterprise-panel p-12 text-center space-y-4">
@@ -167,6 +164,8 @@ export default function Dashboard() {
           />
 
           <SwitchHealthAnalytics switchId={activeSwitch?._id} switchName={activeSwitch?.name} />
+
+          <SwitchBandwidthChart switchId={activeSwitch?._id} switchName={activeSwitch?.name} />
         </>
       )}
 

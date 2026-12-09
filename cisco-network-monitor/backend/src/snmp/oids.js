@@ -89,7 +89,9 @@ export const OIDS = {
   entPhysicalSerialNum: '1.3.6.1.2.1.47.1.1.1.1.11',
   entPhysicalModelName: '1.3.6.1.2.1.47.1.1.1.1.13',
 
-  // IP-MIB (ARP)
+  // IP-MIB (Interface IPs & ARP)
+  ipAdEntAddr: '1.3.6.1.2.1.4.20.1.1',
+  ipAdEntIfIndex: '1.3.6.1.2.1.4.20.1.2',
   ipNetToMediaPhysAddress: '1.3.6.1.2.1.4.22.1.2',
   ipNetToMediaNetAddress: '1.3.6.1.2.1.4.22.1.3',
 

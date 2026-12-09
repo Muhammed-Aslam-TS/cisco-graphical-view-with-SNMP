@@ -69,7 +69,9 @@ export default function SwitchPanel28({ interfaces = [], selectedPortId, onSelec
                     key={port.portNumber}
                     type="button"
                     onClick={() => onSelectPort(port)}
-                    title={`${port.name} | ${port.operStatus} | ${formatBps(port.currentInBps)}`}
+                    title={`${port.name} | ${port.operStatus} | IP: ${
+                      port.interfaceIp || port.connectedIp || 'None'
+                    } | ${formatBps(port.currentInBps)}`}
                     className={`p-1.5 rounded-lg border text-center transition ${
                       selected
                         ? 'bg-cisco-cyan/15 border-cisco-cyan shadow-md'
@@ -86,6 +88,12 @@ export default function SwitchPanel28({ interfaces = [], selectedPortId, onSelec
                     </div>
                     <div className="h-5 rounded bg-[#050811] border border-slate-700/90 flex items-center justify-center text-[9px] font-mono text-slate-400">
                       V{port.vlanId}
+                    </div>
+                    <div
+                      className="text-[8px] font-mono text-sky-300/90 mt-1 truncate"
+                      title={port.interfaceIp || port.connectedIp || 'No IP'}
+                    >
+                      {port.interfaceIp || port.connectedIp || '—'}
                     </div>
                   </button>
                 );
@@ -118,6 +126,12 @@ export default function SwitchPanel28({ interfaces = [], selectedPortId, onSelec
                   </div>
                   <div className="h-6 rounded bg-[#050811] border border-slate-600 flex items-center justify-center text-[9px] font-mono text-cisco-cyan">
                     SFP
+                  </div>
+                  <div
+                    className="text-[8px] font-mono text-sky-300/90 mt-1 truncate"
+                    title={port.interfaceIp || port.connectedIp || 'No IP'}
+                  >
+                    {port.interfaceIp || port.connectedIp || '—'}
                   </div>
                 </button>
               );

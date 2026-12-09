@@ -209,6 +209,7 @@ export default function SwitchDetails() {
               <tr>
                 <th className="py-2 pr-3">Port</th>
                 <th className="py-2 pr-3">Name</th>
+                <th className="py-2 pr-3">Connected IP</th>
                 <th className="py-2 pr-3">LED / State</th>
                 <th className="py-2 pr-3">Speed</th>
                 <th className="py-2 pr-3">VLAN</th>
@@ -228,6 +229,9 @@ export default function SwitchDetails() {
                   >
                     <td className="py-2 pr-3 font-mono text-slate-300">{p.portNumber ?? '-'}</td>
                     <td className="py-2 pr-3 font-mono text-white">{p.name}</td>
+                    <td className="py-2 pr-3 font-mono text-sky-300">
+                      {p.interfaceIp || (p.connectedIps?.length ? p.connectedIps.join(', ') : '-')}
+                    </td>
                     <td className="py-2 pr-3">
                       <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] ${meta.badgeClass}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} />

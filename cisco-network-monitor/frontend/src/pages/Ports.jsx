@@ -134,6 +134,12 @@ export default function Ports() {
                 <div className="text-[10px] text-slate-500 truncate">{p.switchName}</div>
 
                 <div className="mt-3 pt-2.5 border-t border-slate-800/80 space-y-1 text-[11px] font-mono">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">IP</span>
+                    <span className="text-sky-300 truncate">
+                      {p.interfaceIp || p.connectedIp || '-'}
+                    </span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-slate-400">Speed</span>
                     <span className="text-slate-200">{formatSpeed(p.speedBps)}</span>

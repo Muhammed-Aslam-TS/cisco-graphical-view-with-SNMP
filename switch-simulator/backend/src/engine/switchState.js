@@ -75,6 +75,7 @@ function createInitialPorts() {
       speedBps: 1_000_000_000,
       highSpeedMbps: 1000,
       duplex: isConnectedByDefault ? 'full' : 'unknown',
+      interfaceIp: null,
       pvid,
       taggedVlans: isSfp ? DEFAULT_VLANS.map((v) => v.vlanId).filter((v) => v !== pvid) : [],
       trafficProfile,
@@ -175,10 +176,16 @@ function createInitialMacEntries() {
     { mac: '00:0c:29:bb:04:04', ip: '192.168.5.11', portNumber: 4 },
     { mac: '18:e8:29:11:22:05', ip: '192.168.2.51', portNumber: 5 },
     { mac: '18:e8:29:11:22:06', ip: '192.168.2.52', portNumber: 6 },
+    { mac: '18:e8:29:11:22:07', ip: '192.168.3.53', portNumber: 7 },
+    { mac: '18:e8:29:11:22:08', ip: '192.168.3.54', portNumber: 8 },
     { mac: 'f8:bc:12:33:44:09', ip: '192.168.4.30', portNumber: 9 },
+    { mac: 'f8:bc:12:33:44:10', ip: '192.168.4.31', portNumber: 10 },
     { mac: '3c:fd:fe:55:66:11', ip: '192.168.1.101', portNumber: 11 },
     { mac: 'a4:bf:01:77:88:12', ip: '192.168.1.102', portNumber: 12 },
     { mac: 'b8:27:eb:99:aa:13', ip: '192.168.1.103', portNumber: 13 },
+    { mac: '3c:fd:fe:55:66:14', ip: '192.168.1.104', portNumber: 14 },
+    { mac: 'a4:bf:01:77:88:15', ip: '192.168.1.105', portNumber: 15 },
+    { mac: 'b8:27:eb:99:aa:16', ip: '192.168.1.106', portNumber: 16 },
   ];
 }
 
@@ -321,6 +328,33 @@ export class VirtualSwitchState {
     return port;
   }
 
+  setPortIps(id, { interfaceIp, connectedIp }) {
+    const port = this.getPort(id);
+    if (interfaceIp !== undefined) {
+      port.interfaceIp = interfaceIp ? String(interfaceIp).trim() : null;
+    }
+    if (connectedIp !== undefined) {
+      const cleanIp = connectedIp ? String(connectedIp).trim() : null;
+      const neighbor = this.neighbors.find((n) => n.localPortNum === port.portNumber && n.active);
+      if (neighbor) {
+        neighbor.managementIp = cleanIp;
+      }
+      const existingMac = this.macEntries.find((m) => m.portNumber === port.portNumber);
+      if (existingMac) {
+        existingMac.ip = cleanIp;
+      } else if (cleanIp) {
+        const hex = port.portNumber.toString(16).padStart(2, '0');
+        this.macEntries.push({
+          mac: `02:00:5e:00:01:${hex}`,
+          ip: cleanIp,
+          portNumber: port.portNumber,
+        });
+      }
+    }
+    this.onChange?.();
+    return port;
+  }
+
   setPortTraffic(id, profile, customRateBps) {
     const port = this.getPort(id);
     port.trafficProfile = profile;
@@ -445,6 +479,15 @@ export class VirtualSwitchState {
     };
   }
 
+  getPortConnectedIp(portNumber) {
+    const neighbor = this.neighbors.find(
+      (n) => n.localPortNum === portNumber && n.active && n.managementIp
+    );
+    if (neighbor) return neighbor.managementIp;
+    const mac = this.macEntries.find((m) => m.portNumber === portNumber && m.ip);
+    return mac ? mac.ip : null;
+  }
+
   serializePort(p) {
     return {
       ifIndex: p.ifIndex,
@@ -459,6 +502,8 @@ export class VirtualSwitchState {
       speedBps: p.speedBps,
       highSpeedMbps: p.highSpeedMbps,
       duplex: p.duplex,
+      interfaceIp: p.interfaceIp || null,
+      connectedIp: p.operStatus === 'up' ? this.getPortConnectedIp(p.portNumber) : null,
       vlanId: p.pvid,
       taggedVlans: p.taggedVlans,
       trafficProfile: p.trafficProfile,

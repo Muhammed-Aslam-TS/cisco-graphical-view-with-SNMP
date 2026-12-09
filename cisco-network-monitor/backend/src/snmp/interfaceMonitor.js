@@ -113,6 +113,7 @@ export async function pollInterfaces(client) {
     highSpeedRes,
     aliasRes,
     duplexRes,
+    ipAddrIfIndexRes,
   ] = await Promise.all([
     client.safeSubtree(OIDS.ifDescr),
     client.safeSubtree(OIDS.ifType),
@@ -130,6 +131,7 @@ export async function pollInterfaces(client) {
     client.safeSubtree(OIDS.ifHighSpeed),
     client.safeSubtree(OIDS.ifAlias),
     client.safeSubtree(OIDS.dot3StatsDuplexStatus),
+    client.safeSubtree(OIDS.ipAdEntIfIndex),
   ]);
 
   const mapByIdx = new Map();
@@ -165,6 +167,18 @@ export async function pollInterfaces(client) {
   applySubtree(aliasRes, OIDS.ifAlias, 'alias', varbindToString);
   applySubtree(duplexRes, OIDS.dot3StatsDuplexStatus, 'duplexCode', varbindToNumber);
 
+  // Map IP-MIB ipAdEntIfIndex (.1.3.6.1.2.1.4.20.1.2.<a.b.c.d> -> ifIndex)
+  const ipByIfIndex = new Map();
+  const ipPrefix = `${OIDS.ipAdEntIfIndex}.`;
+  for (const vb of ipAddrIfIndexRes.varbinds || []) {
+    if (!vb.oid.startsWith(ipPrefix)) continue;
+    const ip = vb.oid.slice(ipPrefix.length);
+    const ifIdx = varbindToNumber(vb);
+    if (ifIdx !== null && /^\d+\.\d+\.\d+\.\d+$/.test(ip) && !ipByIfIndex.has(ifIdx)) {
+      ipByIfIndex.set(ifIdx, ip);
+    }
+  }
+
   const interfaces = [];
   for (const item of mapByIdx.values()) {
     const name = item.ifName || item.descr || `if-${item.ifIndex}`;
@@ -196,6 +210,7 @@ export async function pollInterfaces(client) {
       duplex,
       mtu: item.mtu ?? null,
       macAddress: item.macAddress || null,
+      interfaceIp: ipByIfIndex.get(item.ifIndex) || null,
       inErrors: item.inErrors ?? 0,
       outErrors: item.outErrors ?? 0,
       inDiscards: item.inDiscards ?? 0,

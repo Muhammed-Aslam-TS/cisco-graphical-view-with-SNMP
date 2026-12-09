@@ -33,10 +33,16 @@ function loadStatusMeta(pct) {
   return { label: 'Normal', color: 'text-cisco-cyan', bar: 'bg-cisco-cyan' };
 }
 
-export default function SwitchHealthAnalytics({ switchId, switchName, hours = 24 }) {
+export default function SwitchHealthAnalytics({
+  switchId,
+  switchName,
+  hours = 24,
+  defaultShowCharts = false,
+}) {
   const [current, setCurrent] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showCharts, setShowCharts] = useState(defaultShowCharts);
 
   const loadHealth = useCallback(async () => {
     if (!switchId) {
@@ -149,6 +155,14 @@ export default function SwitchHealthAnalytics({ switchId, switchName, hours = 24
             Real-time SNMP thermal sensor, CPU utilization, PoE draw, and aggregate link load
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowCharts((v) => !v)}
+          className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/70 hover:bg-slate-800 text-slate-300 border border-slate-700 transition"
+        >
+          {showCharts ? 'Hide Trend Graphs' : 'Show Trend Graphs'}
+        </button>
       </div>
 
       {/* Live Metric Cards */}
@@ -274,7 +288,8 @@ export default function SwitchHealthAnalytics({ switchId, switchName, hours = 24
         </div>
       </div>
 
-      {/* Historical Temperature & Load Charts */}
+      {/* Historical Temperature & Load Charts (hidden by default) */}
+      {showCharts && (
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div className="enterprise-panel p-5">
           <h3 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
@@ -376,6 +391,7 @@ export default function SwitchHealthAnalytics({ switchId, switchName, hours = 24
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

@@ -27,6 +27,7 @@ const switchInterfaceSchema = new mongoose.Schema(
     duplex: { type: String, enum: ['full', 'half', 'unknown', 'unsupported'], default: 'unknown' },
     mtu: { type: Number, default: null },
     macAddress: { type: String, default: null },
+    interfaceIp: { type: String, default: null },
     vlanId: { type: Number, default: null },
     nativeVlanId: { type: Number, default: null },
     taggedVlans: [{ type: Number }],
