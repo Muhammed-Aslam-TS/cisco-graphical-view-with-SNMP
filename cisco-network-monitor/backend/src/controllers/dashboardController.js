@@ -7,6 +7,7 @@ import { NetworkNeighbor } from '../models/NetworkNeighbor.js';
 import { Alert } from '../models/Alert.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { recordAudit } from '../services/auditService.js';
+import { enrichPortsWithDiscovery } from '../utils/portEnricher.js';
 
 export async function getDashboardSummary(_req, res, next) {
   try {
@@ -76,13 +77,17 @@ export async function getAllPorts(req, res, next) {
     if (req.query.switchId) filter.switchId = req.query.switchId;
     if (req.query.physicalOnly !== 'false') filter.isPhysical = true;
 
-    const [ports, switches] = await Promise.all([
+    const devFilter = req.query.switchId ? { switchId: req.query.switchId } : {};
+    const [ports, switches, devices, neighbors] = await Promise.all([
       SwitchInterface.find(filter).sort({ switchId: 1, portNumber: 1, ifIndex: 1 }).lean(),
       Switch.find({}, { name: 1, managementIp: 1, model: 1, status: 1 }).lean(),
+      NetworkDevice.find(devFilter).lean(),
+      NetworkNeighbor.find({ ...devFilter, status: 'up' }).lean(),
     ]);
 
     const switchMap = new Map(switches.map((s) => [s._id.toString(), s]));
-    const enriched = ports.map((p) => ({
+    const withDiscovery = enrichPortsWithDiscovery(ports, devices, neighbors);
+    const enriched = withDiscovery.map((p) => ({
       ...p,
       switchName: switchMap.get(p.switchId.toString())?.name || 'Unknown Switch',
       switchIp: switchMap.get(p.switchId.toString())?.managementIp || '',

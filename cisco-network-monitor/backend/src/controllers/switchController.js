@@ -13,6 +13,7 @@ import { pollInterfaces } from '../snmp/interfaceMonitor.js';
 import { encryptSecret } from '../utils/crypto.js';
 import { pollingManager } from '../services/pollingManager.js';
 import { recordAudit } from '../services/auditService.js';
+import { enrichPortsWithDiscovery } from '../utils/portEnricher.js';
 import { env } from '../config/env.js';
 
 function buildTempSnmpConfig(body) {
@@ -106,7 +107,7 @@ export async function getSwitchDetails(req, res, next) {
 
     return res.json({
       switch: sw.toJSON(),
-      interfaces,
+      interfaces: enrichPortsWithDiscovery(interfaces, devices, neighbors),
       vlans,
       neighbors,
       devices,
@@ -313,10 +314,14 @@ export async function pollSwitchNow(req, res, next) {
 
 export async function getSwitchPorts(req, res, next) {
   try {
-    const ports = await SwitchInterface.find({ switchId: req.params.id })
-      .sort({ isPhysical: -1, portNumber: 1, ifIndex: 1 })
-      .lean();
-    return res.json({ ports });
+    const [ports, devices, neighbors] = await Promise.all([
+      SwitchInterface.find({ switchId: req.params.id })
+        .sort({ isPhysical: -1, portNumber: 1, ifIndex: 1 })
+        .lean(),
+      NetworkDevice.find({ switchId: req.params.id }).lean(),
+      NetworkNeighbor.find({ switchId: req.params.id, status: 'up' }).lean(),
+    ]);
+    return res.json({ ports: enrichPortsWithDiscovery(ports, devices, neighbors) });
   } catch (err) {
     return next(err);
   }

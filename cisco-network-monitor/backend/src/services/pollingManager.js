@@ -3,8 +3,10 @@ import { SwitchInterface } from '../models/SwitchInterface.js';
 import { InterfaceTrafficHistory } from '../models/InterfaceTrafficHistory.js';
 import { SwitchHealthHistory } from '../models/SwitchHealthHistory.js';
 import { VLAN } from '../models/VLAN.js';
+import { NetworkDevice } from '../models/NetworkDevice.js';
 import { NetworkNeighbor } from '../models/NetworkNeighbor.js';
 import { SNMPConfiguration } from '../models/SNMPConfiguration.js';
+import { enrichPortsWithDiscovery } from '../utils/portEnricher.js';
 import { SnmpClient } from '../snmp/snmpClient.js';
 import { pollSystemHealth, pollSystemInfo } from '../snmp/systemMonitor.js';
 import { computeLedState, pollInterfaces } from '../snmp/interfaceMonitor.js';
@@ -330,6 +332,7 @@ class PollingManager {
 
         emittedPorts.push({
           ...updatedFields,
+          switchId: sw._id,
           poe: prev?.poe || { supported: false, detectionStatus: 'unsupported' },
         });
 
@@ -374,11 +377,15 @@ class PollingManager {
       this.emitSwitchUpdate(sw);
 
       if (this.io) {
+        const [devices, neighbors] = await Promise.all([
+          NetworkDevice.find({ switchId: sw._id }).lean(),
+          NetworkNeighbor.find({ switchId: sw._id, status: 'up' }).lean(),
+        ]);
         this.io.emit('switch:ports', {
           switchId: sw._id.toString(),
           timestamp: now.toISOString(),
           portSummary: summary,
-          interfaces: emittedPorts,
+          interfaces: enrichPortsWithDiscovery(emittedPorts, devices, neighbors),
         });
       }
     } catch (err) {
