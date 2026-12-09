@@ -207,6 +207,22 @@ export class VirtualSwitchState {
     this.poeTotalBudgetWatts = env.poeTotalBudgetWatts;
     this.cpuPercent = 14;
     this.temperatureC = 38;
+    this.memory = {
+      totalBytes: 512 * 1024 * 1024,
+      usedBytes: 184 * 1024 * 1024,
+    };
+    this.storage = {
+      name: 'flash:',
+      totalBytes: 256 * 1024 * 1024,
+      usedBytes: 94 * 1024 * 1024,
+    };
+    this.fans = [
+      { index: 1, name: 'Chassis Fan 1', state: 'normal' },
+      { index: 2, name: 'Chassis Fan 2', state: 'normal' },
+    ];
+    this.powerSupplies = [
+      { index: 1, name: 'AC Power Socket (Internal PSU)', state: 'normal' },
+    ];
     this.vlans = structuredClone(DEFAULT_VLANS);
     this.ports = createInitialPorts();
     this.neighbors = createInitialNeighbors();
@@ -547,6 +563,10 @@ export class VirtualSwitchState {
       activeScenario: this.activeScenario,
       cpuPercent: this.cpuPercent,
       temperatureC: this.temperatureC,
+      memory: this.memory,
+      storage: this.storage,
+      fans: this.fans,
+      powerSupplies: this.powerSupplies,
       portCounts: {
         total: this.ports.length,
         up: upPorts,

@@ -55,7 +55,27 @@ const switchSchema = new mongoose.Schema(
     health: {
       cpuPercent: { type: Number, default: null },
       memoryPercent: { type: Number, default: null },
+      memoryUsedMb: { type: Number, default: null },
+      memoryTotalMb: { type: Number, default: null },
+      storagePercent: { type: Number, default: null },
+      storageUsedMb: { type: Number, default: null },
+      storageTotalMb: { type: Number, default: null },
+      storageDescr: { type: String, default: null },
       temperatureC: { type: Number, default: null },
+      fans: [
+        {
+          _id: false,
+          name: { type: String },
+          status: { type: String },
+        },
+      ],
+      powerSupplies: [
+        {
+          _id: false,
+          name: { type: String },
+          status: { type: String },
+        },
+      ],
       poeBudgetWatts: { type: Number, default: null },
       poeAllocatedWatts: { type: Number, default: null },
       poeConsumedWatts: { type: Number, default: null },

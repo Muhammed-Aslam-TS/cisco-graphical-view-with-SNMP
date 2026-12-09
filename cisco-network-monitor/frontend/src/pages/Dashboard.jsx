@@ -4,11 +4,11 @@ import { AlertTriangle, ArrowRight, Plus, ServerCrash } from 'lucide-react';
 import Switch3DViewer from '../components/switch3d/Switch3DViewer';
 import SwitchHealthAnalytics from '../components/charts/SwitchHealthAnalytics';
 import SwitchBandwidthChart from '../components/charts/SwitchBandwidthChart';
-import PortDetailsPanel from '../components/ports/PortDetailsPanel';
+import { PortDetailsInline } from '../components/ports/PortDetailsPanel';
 import AddSwitchModal from '../components/switch/AddSwitchModal';
 import { useNetwork } from '../context/NetworkContext';
 import api from '../services/api';
-import { formatRelativeTime } from '../utils/formatters';
+import { formatBps, formatRelativeTime, formatSpeed, ledColorMeta } from '../utils/formatters';
 
 export default function Dashboard() {
   const {
@@ -54,10 +54,18 @@ export default function Dashboard() {
     return portsBySwitch[activeSwitch._id] || fetchedPorts;
   }, [activeSwitch, portsBySwitch, fetchedPorts]);
 
+  const physicalPorts = useMemo(
+    () =>
+      livePorts
+        .filter((p) => p.isPhysical)
+        .sort((a, b) => (a.portNumber ?? a.ifIndex) - (b.portNumber ?? b.ifIndex)),
+    [livePorts]
+  );
+
   const currentSelectedPort = useMemo(() => {
-    if (!selectedPort) return null;
-    return livePorts.find((p) => p.ifIndex === selectedPort.ifIndex) || selectedPort;
-  }, [selectedPort, livePorts]);
+    if (!selectedPort) return physicalPorts[0] || null;
+    return livePorts.find((p) => p.ifIndex === selectedPort.ifIndex) || physicalPorts[0] || selectedPort;
+  }, [selectedPort, livePorts, physicalPorts]);
 
   return (
     <div className="space-y-6">
@@ -163,9 +171,77 @@ export default function Dashboard() {
             onSelectPort={(port) => setSelectedPort(port)}
           />
 
+          <PortDetailsInline port={currentSelectedPort} />
+
           <SwitchHealthAnalytics switchId={activeSwitch?._id} switchName={activeSwitch?.name} />
 
           <SwitchBandwidthChart switchId={activeSwitch?._id} switchName={activeSwitch?.name} />
+
+          <div className="enterprise-panel p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold text-white">
+                Physical Interfaces ({physicalPorts.length})
+              </h2>
+              <span className="text-xs text-slate-400">Click any row to inspect &amp; highlight in 3D</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th className="py-2 pr-3">Port</th>
+                    <th className="py-2 pr-3">Name</th>
+                    <th className="py-2 pr-3">IP Address</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">Speed</th>
+                    <th className="py-2 pr-3">VLAN</th>
+                    <th className="py-2 pr-3">In Rate</th>
+                    <th className="py-2 pr-3">Out Rate</th>
+                    <th className="py-2">PoE</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60">
+                  {physicalPorts.map((p) => {
+                    const meta = ledColorMeta(p.ledState, p.hasTrafficActivity);
+                    const isSel = currentSelectedPort?.ifIndex === p.ifIndex;
+                    return (
+                      <tr
+                        key={p.ifIndex}
+                        onClick={() => setSelectedPort(p)}
+                        className={`cursor-pointer transition ${
+                          isSel ? 'bg-cisco-cyan/10' : 'hover:bg-slate-800/40'
+                        }`}
+                      >
+                        <td className="py-2 pr-3 font-mono text-slate-300">{p.portNumber ?? '-'}</td>
+                        <td className="py-2 pr-3 font-mono text-white">{p.name}</td>
+                        <td className="py-2 pr-3 font-mono text-sky-300">
+                          {p.interfaceIp || (p.connectedIps?.length ? p.connectedIps.join(', ') : '-')}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] ${meta.badgeClass}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} />
+                            {meta.label}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3 font-mono text-slate-300">{formatSpeed(p.speedBps)}</td>
+                        <td className="py-2 pr-3 font-mono text-slate-300">{p.vlanId ?? '-'}</td>
+                        <td className="py-2 pr-3 font-mono text-cisco-cyan">{formatBps(p.inBps)}</td>
+                        <td className="py-2 pr-3 font-mono text-emerald-400">{formatBps(p.outBps)}</td>
+                        <td className="py-2 font-mono text-slate-300">
+                          {p.poe?.supported
+                            ? p.poe.consumedWatts !== null
+                              ? `${p.poe.consumedWatts} W`
+                              : p.poe.detectionStatus
+                            : 'N/A'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </>
       )}
 
@@ -266,7 +342,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <PortDetailsPanel port={currentSelectedPort} onClose={() => setSelectedPort(null)} />
       <AddSwitchModal
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}

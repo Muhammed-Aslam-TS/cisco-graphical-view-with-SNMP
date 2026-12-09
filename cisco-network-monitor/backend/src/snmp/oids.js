@@ -95,11 +95,24 @@ export const OIDS = {
   ipNetToMediaPhysAddress: '1.3.6.1.2.1.4.22.1.2',
   ipNetToMediaNetAddress: '1.3.6.1.2.1.4.22.1.3',
 
-  // Cisco Catalyst 1300 / Cisco Enterprise Health OIDs
+  // Cisco Catalyst 1300 / Cisco Enterprise & HOST-RESOURCES Health OIDs
   rlCpuUtilDuringLastMinute: '1.3.6.1.4.1.9.6.1.101.1.8.0',
   rlPhdUnitEnvParamTempSensorValue: '1.3.6.1.4.1.9.6.1.101.53.15.1.10',
+  rlEnvMonFanStatusDescr: '1.3.6.1.4.1.9.6.1.101.83.1.1.1.2',
+  rlEnvMonFanState: '1.3.6.1.4.1.9.6.1.101.83.1.1.1.3',
+  rlEnvMonSupplyStatusDescr: '1.3.6.1.4.1.9.6.1.101.83.1.2.1.2',
+  rlEnvMonSupplyState: '1.3.6.1.4.1.9.6.1.101.83.1.2.1.3',
   cpmCPUTotal1minRev: '1.3.6.1.4.1.9.9.109.1.1.1.1.7',
   ciscoEnvMonTemperatureStatusValue: '1.3.6.1.4.1.9.9.13.1.3.1.3',
+  ciscoEnvMonFanStatusDescr: '1.3.6.1.4.1.9.9.13.1.4.1.2',
+  ciscoEnvMonFanState: '1.3.6.1.4.1.9.9.13.1.4.1.3',
+  ciscoEnvMonSupplyStatusDescr: '1.3.6.1.4.1.9.9.13.1.5.1.2',
+  ciscoEnvMonSupplyState: '1.3.6.1.4.1.9.9.13.1.5.1.3',
   ciscoMemoryPoolUsed: '1.3.6.1.4.1.9.9.48.1.1.1.5',
   ciscoMemoryPoolFree: '1.3.6.1.4.1.9.9.48.1.1.1.6',
+  hrStorageType: '1.3.6.1.2.1.25.2.3.1.2',
+  hrStorageDescr: '1.3.6.1.2.1.25.2.3.1.3',
+  hrStorageAllocationUnits: '1.3.6.1.2.1.25.2.3.1.4',
+  hrStorageSize: '1.3.6.1.2.1.25.2.3.1.5',
+  hrStorageUsed: '1.3.6.1.2.1.25.2.3.1.6',
 };

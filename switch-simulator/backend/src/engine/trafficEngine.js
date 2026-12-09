@@ -89,9 +89,14 @@ export class TrafficEngine {
       totalLoadMbps += (inBps + outBps) / 1_000_000;
     }
 
-    // Subtle realistic CPU & temperature variation based on traffic load
+    // Subtle realistic CPU, temperature & RAM variation based on traffic load
     this.state.cpuPercent = Math.min(92, Math.max(8, Math.round(12 + totalLoadMbps / 120)));
     this.state.temperatureC = Math.min(68, Math.max(35, Math.round(37 + totalLoadMbps / 280)));
+    const activePorts = this.state.ports.filter((p) => p.operStatus === 'up').length;
+    this.state.memory.usedBytes = Math.min(
+      this.state.memory.totalBytes - 32 * 1024 * 1024,
+      Math.round((168 + activePorts * 1.4 + totalLoadMbps / 80) * 1024 * 1024)
+    );
 
     this.onTick?.();
   }

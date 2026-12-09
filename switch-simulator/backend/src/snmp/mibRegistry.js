@@ -73,9 +73,11 @@ export class SimulatorMibRegistry {
     this._registerBridgeMib();
     this._registerQBridgeMib();
     this._registerIfXMib();
+    this._registerHostResourcesMib();
     this._registerEntityMib();
     this._registerPoeMib();
     this._registerCiscoSmbMib();
+    this._registerCiscoEnvMonAndMemoryMib();
     this._registerLldpMib();
     this.syncDynamic();
   }
@@ -445,6 +447,108 @@ export class SimulatorMibRegistry {
     }
   }
 
+  _registerHostResourcesMib() {
+    this.mib.registerProvider({
+      name: 'hrStorageEntry',
+      type: snmp.MibProviderType.Table,
+      oid: '1.3.6.1.2.1.25.2.3.1',
+      maxAccess: snmp.MaxAccess['read-only'],
+      tableColumns: [
+        { number: 1, name: 'hrStorageIndex', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 2, name: 'hrStorageType', type: snmp.ObjectType.OID, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 3, name: 'hrStorageDescr', type: snmp.ObjectType.OctetString, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 4, name: 'hrStorageAllocationUnits', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 5, name: 'hrStorageSize', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 6, name: 'hrStorageUsed', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['read-only'] },
+      ],
+      tableIndex: [{ columnName: 'hrStorageIndex' }],
+    });
+
+    const unit = 1024;
+    this.mib.addTableRow('hrStorageEntry', [
+      1,
+      '1.3.6.1.2.1.25.2.1.2', // hrStorageRam
+      'System DDR4 RAM',
+      unit,
+      Math.round(this.state.memory.totalBytes / unit),
+      Math.round(this.state.memory.usedBytes / unit),
+    ]);
+    this.mib.addTableRow('hrStorageEntry', [
+      2,
+      '1.3.6.1.2.1.25.2.1.4', // hrStorageFixedDisk
+      this.state.storage.name,
+      unit,
+      Math.round(this.state.storage.totalBytes / unit),
+      Math.round(this.state.storage.usedBytes / unit),
+    ]);
+  }
+
+  _registerCiscoEnvMonAndMemoryMib() {
+    const ENVMON_STATE = { normal: 1, warning: 2, critical: 3, shutdown: 4, notPresent: 5, notFunctioning: 6 };
+
+    this.mib.registerProvider({
+      name: 'ciscoEnvMonFanStatusEntry',
+      type: snmp.MibProviderType.Table,
+      oid: '1.3.6.1.4.1.9.9.13.1.4.1',
+      maxAccess: snmp.MaxAccess['read-only'],
+      tableColumns: [
+        { number: 0, name: 'fanIdx', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['not-accessible'] },
+        { number: 2, name: 'ciscoEnvMonFanStatusDescr', type: snmp.ObjectType.OctetString, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 3, name: 'ciscoEnvMonFanState', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['read-only'] },
+      ],
+      tableIndex: [{ columnName: 'fanIdx' }],
+    });
+    for (const fan of this.state.fans) {
+      this.mib.addTableRow('ciscoEnvMonFanStatusEntry', [
+        fan.index,
+        fan.name,
+        ENVMON_STATE[fan.state] || 1,
+      ]);
+    }
+
+    this.mib.registerProvider({
+      name: 'ciscoEnvMonSupplyStatusEntry',
+      type: snmp.MibProviderType.Table,
+      oid: '1.3.6.1.4.1.9.9.13.1.5.1',
+      maxAccess: snmp.MaxAccess['read-only'],
+      tableColumns: [
+        { number: 0, name: 'psuIdx', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['not-accessible'] },
+        { number: 2, name: 'ciscoEnvMonSupplyStatusDescr', type: snmp.ObjectType.OctetString, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 3, name: 'ciscoEnvMonSupplyState', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 4, name: 'ciscoEnvMonSupplySource', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['read-only'] },
+      ],
+      tableIndex: [{ columnName: 'psuIdx' }],
+    });
+    for (const psu of this.state.powerSupplies) {
+      this.mib.addTableRow('ciscoEnvMonSupplyStatusEntry', [
+        psu.index,
+        psu.name,
+        ENVMON_STATE[psu.state] || 1,
+        2, // ac
+      ]);
+    }
+
+    this.mib.registerProvider({
+      name: 'ciscoMemoryPoolEntry',
+      type: snmp.MibProviderType.Table,
+      oid: '1.3.6.1.4.1.9.9.48.1.1.1',
+      maxAccess: snmp.MaxAccess['read-only'],
+      tableColumns: [
+        { number: 0, name: 'memPoolIdx', type: snmp.ObjectType.Integer, maxAccess: snmp.MaxAccess['not-accessible'] },
+        { number: 2, name: 'ciscoMemoryPoolName', type: snmp.ObjectType.OctetString, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 5, name: 'ciscoMemoryPoolUsed', type: snmp.ObjectType.Gauge, maxAccess: snmp.MaxAccess['read-only'] },
+        { number: 6, name: 'ciscoMemoryPoolFree', type: snmp.ObjectType.Gauge, maxAccess: snmp.MaxAccess['read-only'] },
+      ],
+      tableIndex: [{ columnName: 'memPoolIdx' }],
+    });
+    this.mib.addTableRow('ciscoMemoryPoolEntry', [
+      1,
+      'Processor',
+      this.state.memory.usedBytes,
+      Math.max(0, this.state.memory.totalBytes - this.state.memory.usedBytes),
+    ]);
+  }
+
   _registerLldpMib() {
     this.mib.registerProvider({
       name: 'lldpLocPortEntry',
@@ -552,6 +656,12 @@ export class SimulatorMibRegistry {
     this.mib.setScalarValue('sysName', this.state.sysName);
     this.mib.setScalarValue('rlCpuUtilDuringLastMinute', this.state.cpuPercent);
     this.mib.setTableSingleCell('rlEnvTempEntry', 10, [1], this.state.temperatureC);
+
+    const memFree = Math.max(0, this.state.memory.totalBytes - this.state.memory.usedBytes);
+    this.mib.setTableSingleCell('ciscoMemoryPoolEntry', 5, [1], this.state.memory.usedBytes);
+    this.mib.setTableSingleCell('ciscoMemoryPoolEntry', 6, [1], memFree);
+    this.mib.setTableSingleCell('hrStorageEntry', 6, [1], Math.round(this.state.memory.usedBytes / 1024));
+    this.mib.setTableSingleCell('hrStorageEntry', 6, [2], Math.round(this.state.storage.usedBytes / 1024));
 
     for (const p of this.state.ports) {
       this.mib.setTableSingleCell('ifEntry', 5, [p.ifIndex], p.speedBps);
