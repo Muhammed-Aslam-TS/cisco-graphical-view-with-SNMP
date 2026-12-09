@@ -6,7 +6,7 @@ import { logger } from '../utils/logger.js';
 export function createSocketServer(httpServer) {
   const io = new Server(httpServer, {
     cors: {
-      origin: env.frontendUrl,
+      origin: env.allowedOrigins,
       methods: ['GET', 'POST'],
       credentials: true,
     },

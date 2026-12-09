@@ -20,9 +20,19 @@ export function createSimulatorRuntime() {
 
   const app = express();
   app.use(helmet());
+  const allowedOrigins = Array.from(
+    new Set([
+      ...String(env.frontendUrl || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      'http://localhost:5174',
+      'http://127.0.0.1:5174',
+    ])
+  );
   app.use(
     cors({
-      origin: env.frontendUrl,
+      origin: allowedOrigins,
       credentials: true,
     })
   );
