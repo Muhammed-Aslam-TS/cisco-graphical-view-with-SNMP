@@ -220,8 +220,8 @@ export default function App() {
               runCmd(() => api.post(status?.trafficRunning ? '/traffic/stop' : '/traffic/start'))
             }
             className={`px-3 py-1.5 rounded-lg border flex items-center gap-1.5 ${status?.trafficRunning
-                ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+              ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+              : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
               }`}
           >
             <Activity className="w-3.5 h-3.5" />
@@ -281,8 +281,8 @@ export default function App() {
               disabled={busy}
               onClick={() => runCmd(() => api.post(`/scenarios/${sc.id}`))}
               className={`p-3.5 rounded-xl border text-left transition ${status?.activeScenario === sc.id
-                  ? 'bg-cisco-cyan/15 border-cisco-cyan/50'
-                  : 'bg-[#080d1a] border-slate-800 hover:border-cisco-cyan/40'
+                ? 'bg-cisco-cyan/15 border-cisco-cyan/50'
+                : 'bg-[#080d1a] border-slate-800 hover:border-cisco-cyan/40'
                 }`}
             >
               <div className="text-xs font-semibold text-cisco-cyan">Scenario {sc.id}</div>
@@ -337,7 +337,7 @@ export default function App() {
           </p>
           <div className="p-3.5 rounded-lg bg-[#050811] border border-slate-800 font-mono space-y-1 text-slate-300">
             <div>SWITCH_NAME: Virtual-Catalyst-1300</div>
-            <div>SWITCH_IP: 192.168.1.9</div>
+            <div>SWITCH_IP: 192.168.1.31</div>
             <div>SNMP_PORT: {status?.snmpPort || 1161}</div>
             <div>SNMP_VERSION: v3 (authPriv) or v2c</div>
             <div>SNMPv3_USERNAME: simulator</div>

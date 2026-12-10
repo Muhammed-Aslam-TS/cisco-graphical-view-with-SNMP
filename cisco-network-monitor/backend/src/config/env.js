@@ -23,6 +23,17 @@ const allowedOrigins = new Set([
   'http://127.0.0.1:5173',
 ]);
 
+const lanDevRegex =
+  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i;
+
+export function isOriginAllowed(origin) {
+  if (!origin || allowedOrigins.has(origin)) return true;
+  if ((process.env.NODE_ENV || 'development') !== 'production' && lanDevRegex.test(origin)) {
+    return true;
+  }
+  return false;
+}
+
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: parseIntEnv(process.env.PORT, 5000),

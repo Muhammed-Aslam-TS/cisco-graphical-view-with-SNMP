@@ -55,6 +55,17 @@ const updatePortSchema = z.object({
       fault: z.boolean().optional(),
     })
     .optional(),
+  neighbor: z
+    .object({
+      sysName: z.string().min(1).max(64).optional(),
+      sysDescr: z.string().max(160).optional(),
+      managementIp: ipv4OrEmpty,
+      chassisId: z.string().max(32).optional(),
+      portId: z.string().max(32).optional(),
+      portDesc: z.string().max(120).optional(),
+      active: z.boolean().optional(),
+    })
+    .optional(),
 });
 
 export function createSimulatorController({ state, snmpAgent, trafficEngine }) {
@@ -287,6 +298,7 @@ export function createSimulatorController({ state, snmpAgent, trafficEngine }) {
         }
         if (body.injectErrors) port = state.injectErrors(id, body.injectErrors);
         if (body.poe) port = state.setPortPoe(id, body.poe);
+        if (body.neighbor) port = state.setPortNeighbor(id, body.neighbor);
 
         res.json({ port: state.serializePort(port) });
       } catch (err) {

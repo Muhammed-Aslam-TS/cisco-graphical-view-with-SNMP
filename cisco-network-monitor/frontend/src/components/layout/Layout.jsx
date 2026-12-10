@@ -30,7 +30,7 @@ export default function Layout() {
   };
 
   return (
-    <div className="min-h-screen bg-navy-950 text-slate-100 flex">
+    <div className="min-h-screen bg-navy-950 text-slate-100 flex overflow-x-hidden">
       <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
 
       <div className="flex-1 flex flex-col min-w-0">

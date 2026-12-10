@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { env } from './config/env.js';
+import { env, isOriginAllowed } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
 import { createSocketServer } from './sockets/socketServer.js';
 import { pollingManager } from './services/pollingManager.js';
@@ -22,7 +22,8 @@ export function createApp() {
   app.use(helmet());
   app.use(
     cors({
-      origin: env.allowedOrigins,
+      origin: (origin, cb) =>
+        isOriginAllowed(origin) ? cb(null, true) : cb(new Error('Origin not allowed by CORS')),
       credentials: true,
     })
   );

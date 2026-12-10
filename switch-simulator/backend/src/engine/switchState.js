@@ -371,6 +371,52 @@ export class VirtualSwitchState {
     return port;
   }
 
+  setPortNeighbor(id, { sysName, sysDescr, managementIp, chassisId, portId, portDesc, active } = {}) {
+    const port = this.getPort(id);
+    const idx = this.neighbors.findIndex((n) => n.localPortNum === port.portNumber);
+    if (idx !== -1) {
+      const n = this.neighbors[idx];
+      if (sysName !== undefined) n.sysName = sysName;
+      if (sysDescr !== undefined) n.sysDescr = sysDescr;
+      if (managementIp !== undefined) n.managementIp = managementIp;
+      if (chassisId !== undefined) n.chassisId = chassisId;
+      if (portId !== undefined) n.portId = portId;
+      if (portDesc !== undefined) n.portDesc = portDesc;
+      if (active !== undefined) n.active = Boolean(active);
+    } else if (sysName) {
+      this.neighbors.push({
+        id: `nbr-port-${port.portNumber}`,
+        localPortNum: port.portNumber,
+        remIndex: 1,
+        chassisId: chassisId || `02:00:5e:00:02:${port.portNumber.toString(16).padStart(2, '0')}`,
+        portId: portId || 'eth0',
+        portDesc: portDesc || 'Connected Device',
+        sysName,
+        sysDescr: sysDescr || 'Connected Network Device',
+        managementIp: managementIp || null,
+        capabilities: 0x10,
+        active: active !== false,
+      });
+    }
+
+    if (chassisId || managementIp) {
+      const existingMac = this.macEntries.find((m) => m.portNumber === port.portNumber);
+      if (existingMac) {
+        if (chassisId) existingMac.mac = chassisId;
+        if (managementIp !== undefined) existingMac.ip = managementIp;
+      } else {
+        this.macEntries.push({
+          mac: chassisId || `02:00:5e:00:01:${port.portNumber.toString(16).padStart(2, '0')}`,
+          ip: managementIp || null,
+          portNumber: port.portNumber,
+        });
+      }
+    }
+
+    this.onChange?.();
+    return port;
+  }
+
   setPortTraffic(id, profile, customRateBps) {
     const port = this.getPort(id);
     port.trafficProfile = profile;

@@ -1196,7 +1196,7 @@ export default function Switch3DViewer({ switchData, ports, selectedIfIndex, onS
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="hidden md:flex items-center gap-3 mr-3 text-[11px] text-slate-400">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400" /> Connected

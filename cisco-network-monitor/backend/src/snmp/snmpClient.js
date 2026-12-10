@@ -109,11 +109,11 @@ export function decodePortListBitmask(buf) {
   return ports;
 }
 
-export function formatSnmpError(err) {
+export function formatSnmpError(err, port = 161) {
   if (!err) return 'Unknown SNMP error';
   const msg = err.message || String(err);
   if (/timed out/i.test(msg)) {
-    return 'SNMP request timed out (verify switch IP, UDP 161 reachability, and SNMP credentials)';
+    return `SNMP request timed out (verify switch IP, UDP ${port} reachability, and SNMP credentials)`;
   }
   if (/authorizationError|usmStatsWrongDigests|wrong digest/i.test(msg)) {
     return 'SNMPv3 authentication failed (verify username, auth protocol, and auth password)';
@@ -208,7 +208,7 @@ export class SnmpClient {
     } catch (err) {
       // Reset session on error so next call performs fresh discovery if needed
       this.close();
-      throw new Error(formatSnmpError(err));
+      throw new Error(formatSnmpError(err, this.config?.port || 161));
     } finally {
       this._releaseSlot();
       this._scheduleIdleClose();

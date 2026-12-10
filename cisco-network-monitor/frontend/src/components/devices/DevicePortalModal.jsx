@@ -6,7 +6,10 @@ import {
   Globe,
   KeyRound,
   Lock,
+  Maximize2,
+  Minimize2,
   Monitor,
+  Settings2,
   ShieldAlert,
   Terminal,
   X,
@@ -25,18 +28,27 @@ export default function DevicePortalModal({ device, onClose }) {
   const [probe, setProbe] = useState(null);
   const [error, setError] = useState(null);
   const [showIframe, setShowIframe] = useState(false);
+  const [maximized, setMaximized] = useState(false);
   const [copiedSsh, setCopiedSsh] = useState(false);
 
   useEffect(() => {
     setIpAddress(device?.ipAddress || '');
-    setProtocol('https');
-    setPort('443');
+    const hintText = `${device?.sysDescr || ''} ${device?.portDesc || ''}`;
+    const httpMatch = hintText.match(/HTTP:(\d{2,5})/i);
+    if (httpMatch) {
+      setProtocol('http');
+      setPort(httpMatch[1]);
+    } else {
+      setProtocol('https');
+      setPort('443');
+    }
     setPath('/');
     setUsername('');
     setPassword('');
     setProbe(null);
     setError(null);
     setShowIframe(false);
+    setMaximized(false);
   }, [device]);
 
   if (!device) return null;
@@ -104,11 +116,23 @@ export default function DevicePortalModal({ device, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="enterprise-panel w-full max-w-2xl max-h-[92vh] overflow-y-auto border-cisco-cyan/40 shadow-2xl">
-        <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-navy-900/80">
+    <div
+      className={`fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center ${
+        maximized && showIframe ? 'p-0' : 'p-3 sm:p-4'
+      }`}
+    >
+      <div
+        className={`enterprise-panel flex flex-col border-cisco-cyan/40 shadow-2xl overflow-hidden transition-all ${
+          showIframe
+            ? maximized
+              ? 'w-screen h-screen rounded-none'
+              : 'w-[96vw] max-w-6xl h-[90vh]'
+            : 'w-full max-w-2xl max-h-[92vh]'
+        }`}
+      >
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-navy-900/90 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-cisco-cyan/15 border border-cisco-cyan/30 flex items-center justify-center text-cisco-cyan shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-cisco-cyan/15 border border-cisco-cyan/30 flex items-center justify-center text-cisco-cyan shrink-0">
               <Globe className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -116,23 +140,67 @@ export default function DevicePortalModal({ device, onClose }) {
                 Device Management Portal — {device.label || device.hostname || ipAddress || 'Device'}
               </h2>
               <p className="text-[11px] font-mono text-slate-400 truncate">
-                Type: {String(device.deviceType || 'device').replace('_', ' ')}
+                {targetUrl || String(device.deviceType || 'device').replace('_', ' ')}
                 {device.macAddress ? ` • MAC: ${device.macAddress}` : ''}
                 {device.portName ? ` • Port: ${device.portName}` : ''}
                 {device.vlanId ? ` • VLAN ${device.vlanId}` : ''}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
-          >
-            <X className="w-4 h-4" />
-          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {showIframe && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowIframe(false);
+                    setMaximized(false);
+                  }}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition"
+                >
+                  <Settings2 className="w-3.5 h-3.5 text-cisco-cyan" />
+                  <span>Connection Settings</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMaximized((m) => !m)}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white"
+                  title={maximized ? 'Restore size' : 'Maximize portal view'}
+                >
+                  {maximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenExternal}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cisco-cyan hover:bg-cisco-teal text-navy-950 font-semibold text-xs transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Tab</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <form onSubmit={handleVerifyPortal} className="p-5 space-y-4">
+        {showIframe && targetUrl ? (
+          <div className="flex-1 w-full bg-[#060e17] overflow-hidden">
+            <iframe
+              title={`Device Portal ${targetUrl}`}
+              src={targetUrl}
+              className="w-full h-full border-0"
+              sandbox="allow-same-origin allow-scripts allow-forms"
+            />
+          </div>
+        ) : (
+        <form onSubmit={handleVerifyPortal} className="p-5 space-y-4 overflow-y-auto flex-1">
           {!device.ipAddress && (
             <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
               No management IP was learned for this MAC via SNMP ARP/LLDP yet. Enter the device IP below to connect.
@@ -348,18 +416,8 @@ export default function DevicePortalModal({ device, onClose }) {
               </button>
             </div>
           </div>
-
-          {showIframe && targetUrl && (
-            <div className="rounded-xl overflow-hidden border border-slate-700 bg-white h-80">
-              <iframe
-                title={`Device Portal ${targetUrl}`}
-                src={targetUrl}
-                className="w-full h-full"
-                sandbox="allow-same-origin allow-scripts allow-forms"
-              />
-            </div>
-          )}
         </form>
+        )}
       </div>
     </div>
   );

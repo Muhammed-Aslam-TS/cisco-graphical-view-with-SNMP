@@ -1,12 +1,13 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
+import { env, isOriginAllowed } from '../config/env.js';
 import { logger } from '../utils/logger.js';
 
 export function createSocketServer(httpServer) {
   const io = new Server(httpServer, {
     cors: {
-      origin: env.allowedOrigins,
+      origin: (origin, cb) =>
+        isOriginAllowed(origin) ? cb(null, true) : cb(new Error('Origin not allowed by CORS')),
       methods: ['GET', 'POST'],
       credentials: true,
     },
