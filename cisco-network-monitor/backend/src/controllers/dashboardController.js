@@ -222,11 +222,15 @@ export async function getTrafficAnalytics(req, res, next) {
 
 export async function getTopology(req, res, next) {
   try {
+    const requestedSwitchId = req.query.switchId ? String(req.query.switchId) : null;
+    const switchFilter = requestedSwitchId ? { _id: requestedSwitchId } : {};
+    const scopedFilter = requestedSwitchId ? { switchId: requestedSwitchId } : {};
+
     const [switches, neighbors, devices, ports] = await Promise.all([
-      Switch.find().lean(),
-      NetworkNeighbor.find({ status: 'up' }).lean(),
-      NetworkDevice.find().sort({ lastSeenAt: -1 }).limit(300).lean(),
-      SwitchInterface.find({ isPhysical: true }).lean(),
+      Switch.find(switchFilter).lean(),
+      NetworkNeighbor.find({ ...scopedFilter, status: 'up' }).lean(),
+      NetworkDevice.find(scopedFilter).sort({ lastSeenAt: -1 }).limit(300).lean(),
+      SwitchInterface.find({ ...scopedFilter, isPhysical: true }).lean(),
     ]);
 
     const portBySwitchAndIf = new Map(
@@ -247,8 +251,9 @@ export async function getTopology(req, res, next) {
       nodes.push({
         id,
         type: 'switch',
+        switchId: sw._id.toString(),
         label: sw.name,
-        model: sw.model,
+        model: sw.systemInfo?.hardwareModelDetected || sw.model,
         ipAddress: sw.managementIp,
         status: sw.status,
         portSummary: sw.portSummary,
@@ -276,8 +281,9 @@ export async function getTopology(req, res, next) {
           label: n.sysName || n.chassisId,
           ipAddress: n.managementIp || null,
           macAddress: n.chassisId,
-          status: 'online',
+          status: port?.operStatus === 'up' ? 'online' : port ? 'offline' : 'unknown',
           sysDescr: n.sysDescr,
+          lastSeenAt: n.lastSeenAt,
           confidence: 'direct',
           source: 'lldp',
         });
@@ -287,17 +293,24 @@ export async function getTopology(req, res, next) {
 
       edges.push({
         id: `lldp:${swIdStr}:${n.localIfIndex}:${n.chassisId}`,
+        switchId: swIdStr,
+        ifIndex: n.localIfIndex,
+        portNumber: port?.portNumber ?? null,
         source: sourceNodeId,
         target: targetNodeId,
         sourceSwitch: switches.find((s) => s._id.toString() === swIdStr)?.name || 'Switch',
         sourceInterface: port?.name || n.localPortName,
         destinationDevice: n.sysName || n.chassisId,
         destinationInterface: n.portId || n.portDesc || 'Unknown',
-        status: port?.operStatus === 'up' ? 'up' : 'unknown',
+        status: port?.operStatus || 'unknown',
+        speedBps: port?.speedBps || 0,
         vlanId: port?.vlanId ?? null,
         hasTraffic: Boolean(port?.hasTrafficActivity),
         inBps: port?.inBps || 0,
         outBps: port?.outBps || 0,
+        inErrors: port?.inErrors || 0,
+        outErrors: port?.outErrors || 0,
+        poeWatts: port?.poe?.supported ? port.poe.consumedWatts ?? null : null,
         protocol: 'lldp',
         confidence: 'direct',
       });
@@ -330,6 +343,7 @@ export async function getTopology(req, res, next) {
             ipAddress: dev.ipAddress,
             macAddress: dev.macAddress,
             vendor: dev.vendor,
+            lastSeenAt: dev.lastSeenAt,
             status: port?.operStatus === 'up' ? 'online' : 'offline',
             confidence: dev.confidence,
             source: dev.source,
@@ -338,6 +352,9 @@ export async function getTopology(req, res, next) {
 
         edges.push({
           id: `mac:${swIdStr}:${ifIdxStr}:${dev.macAddress}`,
+          switchId: swIdStr,
+          ifIndex: dev.ifIndex,
+          portNumber: port?.portNumber ?? null,
           source: `switch:${swIdStr}`,
           target: nodeId,
           sourceSwitch: sw?.name || 'Switch',
@@ -345,15 +362,21 @@ export async function getTopology(req, res, next) {
           destinationDevice: dev.hostname || dev.ipAddress || dev.macAddress,
           destinationInterface: dev.macAddress,
           status: port?.operStatus || 'unknown',
+          speedBps: port?.speedBps || 0,
           vlanId: dev.vlanId ?? port?.vlanId ?? null,
           hasTraffic: Boolean(port?.hasTrafficActivity),
           inBps: port?.inBps || 0,
           outBps: port?.outBps || 0,
+          inErrors: port?.inErrors || 0,
+          outErrors: port?.outErrors || 0,
+          poeWatts: port?.poe?.supported ? port.poe.consumedWatts ?? null : null,
           protocol: 'mac_table',
           confidence: dev.confidence,
         });
       }
     }
+
+    edges.sort((a, b) => (a.portNumber ?? a.ifIndex ?? 0) - (b.portNumber ?? b.ifIndex ?? 0));
 
     return res.json({ nodes, edges });
   } catch (err) {

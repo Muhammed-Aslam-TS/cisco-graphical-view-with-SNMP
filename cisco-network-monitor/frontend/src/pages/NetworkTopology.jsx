@@ -1,35 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Box, Network, RefreshCw } from 'lucide-react';
-import Topology2D from '../components/topology/Topology2D';
+import ConnectedDeviceFlowChart from '../components/topology/ConnectedDeviceFlowChart';
 import Topology3D from '../components/topology/Topology3D';
-import api from '../services/api';
-import { getSocket } from '../services/socket';
+import { useLiveTopology } from '../hooks/useLiveTopology';
 import { formatBps } from '../utils/formatters';
 
 export default function NetworkTopology() {
   const [mode, setMode] = useState('2d');
-  const [topology, setTopology] = useState({ nodes: [], edges: [] });
-  const [loading, setLoading] = useState(true);
-
-  const loadTopology = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get('/network/topology');
-      setTopology({ nodes: res.data.nodes || [], edges: res.data.edges || [] });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadTopology();
-    const sock = getSocket();
-    if (sock) {
-      sock.on('switch:topology', loadTopology);
-      return () => sock.off('switch:topology', loadTopology);
-    }
-    return undefined;
-  }, []);
+  const { topology, loading, lastSyncAt, refresh: loadTopology } = useLiveTopology();
 
   return (
     <div className="space-y-6">
@@ -81,7 +59,14 @@ export default function NetworkTopology() {
           No topology nodes discovered yet. Add a switch and ensure LLDP or BRIDGE-MIB MAC tables are active.
         </div>
       ) : mode === '2d' ? (
-        <Topology2D nodes={topology.nodes} edges={topology.edges} />
+        <ConnectedDeviceFlowChart
+          nodes={topology.nodes}
+          edges={topology.edges}
+          loading={loading}
+          lastSyncAt={lastSyncAt}
+          onRefresh={loadTopology}
+          heightClass="h-[580px]"
+        />
       ) : (
         <Topology3D nodes={topology.nodes} edges={topology.edges} />
       )}

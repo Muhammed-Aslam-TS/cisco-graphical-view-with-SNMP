@@ -4,8 +4,10 @@ import { AlertTriangle, ArrowRight, Plus, ServerCrash } from 'lucide-react';
 import Switch3DViewer from '../components/switch3d/Switch3DViewer';
 import SwitchHealthAnalytics from '../components/charts/SwitchHealthAnalytics';
 import SwitchBandwidthChart from '../components/charts/SwitchBandwidthChart';
+import ConnectedDeviceFlowChart from '../components/topology/ConnectedDeviceFlowChart';
 import { PortDetailsInline } from '../components/ports/PortDetailsPanel';
 import AddSwitchModal from '../components/switch/AddSwitchModal';
+import { useLiveTopology } from '../hooks/useLiveTopology';
 import { useNetwork } from '../context/NetworkContext';
 import api from '../services/api';
 import { formatBps, formatRelativeTime, formatSpeed, ledColorMeta } from '../utils/formatters';
@@ -28,6 +30,13 @@ export default function Dashboard() {
     () => switches.find((s) => s._id === selectedSwitchId) || switches[0] || null,
     [switches, selectedSwitchId]
   );
+
+  const {
+    topology,
+    loading: topoLoading,
+    lastSyncAt: topoSyncAt,
+    refresh: refreshTopology,
+  } = useLiveTopology(activeSwitch?._id || null, Boolean(activeSwitch?._id));
 
   useEffect(() => {
     let active = true;
@@ -176,6 +185,16 @@ export default function Dashboard() {
           <SwitchHealthAnalytics switchId={activeSwitch?._id} switchName={activeSwitch?.name} />
 
           <SwitchBandwidthChart switchId={activeSwitch?._id} switchName={activeSwitch?.name} />
+
+          <ConnectedDeviceFlowChart
+            nodes={topology.nodes}
+            edges={topology.edges}
+            loading={topoLoading}
+            lastSyncAt={topoSyncAt}
+            onRefresh={refreshTopology}
+            title={`Connected Device Flow (${activeSwitch?.name || 'Switch'})`}
+            heightClass="h-[460px]"
+          />
 
           <div className="enterprise-panel p-5">
             <div className="flex items-center justify-between mb-4">

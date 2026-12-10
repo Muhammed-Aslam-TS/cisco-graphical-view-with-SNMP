@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Cpu, Search } from 'lucide-react';
+import ConnectedDeviceFlowChart from '../components/topology/ConnectedDeviceFlowChart';
+import { useLiveTopology } from '../hooks/useLiveTopology';
 import api from '../services/api';
+import { getSocket } from '../services/socket';
 import { formatRelativeTime } from '../utils/formatters';
 
 export default function Devices() {
@@ -8,26 +11,28 @@ export default function Devices() {
   const [neighbors, setNeighbors] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const { topology, loading: topoLoading, lastSyncAt, refresh: refreshTopology } = useLiveTopology();
+
+  const loadDevices = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/network/devices');
+      setDevices(res.data.devices || []);
+      setNeighbors(res.data.neighbors || []);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        setLoading(true);
-        const res = await api.get('/network/devices');
-        if (active) {
-          setDevices(res.data.devices || []);
-          setNeighbors(res.data.neighbors || []);
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
+    loadDevices();
+    const sock = getSocket();
+    if (sock) {
+      sock.on('switch:topology', loadDevices);
+      return () => sock.off('switch:topology', loadDevices);
     }
-    load();
-    return () => {
-      active = false;
-    };
-  }, []);
+    return undefined;
+  }, [loadDevices]);
 
   const q = search.trim().toLowerCase();
   const filteredDevices = devices.filter(
@@ -60,6 +65,18 @@ export default function Devices() {
           />
         </div>
       </div>
+
+      <ConnectedDeviceFlowChart
+        nodes={topology.nodes}
+        edges={topology.edges}
+        loading={topoLoading}
+        lastSyncAt={lastSyncAt}
+        onRefresh={() => {
+          refreshTopology();
+          loadDevices();
+        }}
+        heightClass="h-[520px]"
+      />
 
       <div className="enterprise-panel p-5">
         <h2 className="text-sm font-semibold text-white mb-4">
@@ -96,6 +113,18 @@ export default function Devices() {
           </div>
         )}
       </div>
+
+      <ConnectedDeviceFlowChart
+        nodes={topology.nodes}
+        edges={topology.edges}
+        loading={topoLoading}
+        lastSyncAt={lastSyncAt}
+        onRefresh={() => {
+          refreshTopology();
+          loadDevices();
+        }}
+        heightClass="h-[520px]"
+      />
 
       <div className="enterprise-panel p-5">
         <h2 className="text-sm font-semibold text-white mb-4 flex items-center gap-2">
