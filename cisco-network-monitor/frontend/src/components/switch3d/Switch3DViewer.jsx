@@ -513,6 +513,104 @@ function InternalHardwareAssembly({
   );
 }
 
+function ConsolePort3D({ position, isHighlighted, onHover, onSelect }) {
+  const labelTex = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 36;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 96, 36);
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 20px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('CON', 48, 18);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  }, []);
+
+  const payload = {
+    id: 'console',
+    kind: 'console',
+    title: 'Console Port (RJ-45)',
+    status: 'Serial RS-232',
+    detail: 'Physical out-of-band serial console • Not monitored via SNMP',
+    color: '#38bdf8',
+  };
+
+  return (
+    <group position={position}>
+      {/* Hitbox for reliable hover & click */}
+      <mesh
+        position={[0, 0, 0.06]}
+        onPointerUp={(e) => {
+          e.stopPropagation();
+          onSelect?.(payload);
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          document.body.style.cursor = 'pointer';
+          onHover?.(payload);
+        }}
+        onPointerOut={(e) => {
+          e.stopPropagation();
+          document.body.style.cursor = 'auto';
+          onHover?.(null);
+        }}
+      >
+        <boxGeometry args={[0.3, 0.34, 0.14]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
+      {/* Cisco sky-blue console bezel */}
+      <mesh position={[0, 0, 0.015]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.25, 0.21, 0.05]} />
+        <meshStandardMaterial
+          color={isHighlighted ? '#7dd3fc' : '#0284c7'}
+          emissive="#0ea5e9"
+          emissiveIntensity={isHighlighted ? 0.55 : 0.2}
+          metalness={0.5}
+          roughness={0.35}
+        />
+      </mesh>
+
+      {/* Recessed RJ-45 jack opening */}
+      <mesh position={[0, -0.005, 0.036]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.19, 0.15, 0.03]} />
+        <meshStandardMaterial color="#050811" roughness={0.85} />
+      </mesh>
+
+      {/* Latch recess notch */}
+      <mesh position={[0, 0.068, 0.036]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.075, 0.032, 0.03]} />
+        <meshStandardMaterial color="#050811" />
+      </mesh>
+
+      {/* 8 gold RS-232 contact pins */}
+      {[-0.06, -0.043, -0.026, -0.009, 0.009, 0.026, 0.043, 0.06].map((px) => (
+        <mesh key={px} position={[px, -0.045, 0.045]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.009, 0.03, 0.02]} />
+          <meshStandardMaterial color="#eab308" metalness={0.9} roughness={0.2} />
+        </mesh>
+      ))}
+
+      {/* CON silkscreen label */}
+      <mesh position={[0, 0.155, 0.025]} raycast={NO_RAYCAST}>
+        <planeGeometry args={[0.24, 0.09]} />
+        <meshBasicMaterial map={labelTex} transparent />
+      </mesh>
+
+      {isHighlighted && (
+        <mesh position={[0, 0, 0.055]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.27, 0.24, 0.01]} />
+          <meshBasicMaterial color="#38bdf8" wireframe />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
 function PortLed({ ledState, hasTrafficActivity, position }) {
   const matRef = useRef();
   const baseColor = LED_HEX[ledState] || LED_HEX.grey;
@@ -956,24 +1054,32 @@ function Catalyst1300Model({
       ))}
 
       {/* Left branding plate (Cisco Catalyst 1300) */}
-      <mesh position={[-3.65, 0.04, 2.222]}>
-        <planeGeometry args={[1.65, 0.62]} />
+      <mesh position={[-3.82, 0.04, 2.222]} raycast={NO_RAYCAST}>
+        <planeGeometry args={[1.55, 0.6]} />
         <meshBasicMaterial map={brandTexture} transparent />
       </mesh>
 
       {/* Front-left ventilation slots */}
       {[-0.22, -0.1, 0.02, 0.14].map((vy) => (
-        <mesh key={vy} position={[-2.58, vy, 2.215]}>
-          <boxGeometry args={[0.42, 0.04, 0.02]} />
+        <mesh key={vy} position={[-2.78, vy, 2.215]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.32, 0.04, 0.02]} />
           <meshStandardMaterial color="#030712" />
         </mesh>
       ))}
 
       {/* System status LED column */}
-      <StatusIndicatorLed label="SYS" colorHex={sysLedColor} position={[-2.18, 0.22, 2.21]} />
-      <StatusIndicatorLed label="PWR" colorHex={pwrLedColor} position={[-2.18, 0.07, 2.21]} />
-      <StatusIndicatorLed label="POE" colorHex={poeLedColor} position={[-2.18, -0.08, 2.21]} />
-      <StatusIndicatorLed label="FAN" colorHex={fanLedColor} position={[-2.18, -0.23, 2.21]} />
+      <StatusIndicatorLed label="SYS" colorHex={sysLedColor} position={[-2.42, 0.22, 2.21]} />
+      <StatusIndicatorLed label="PWR" colorHex={pwrLedColor} position={[-2.42, 0.07, 2.21]} />
+      <StatusIndicatorLed label="POE" colorHex={poeLedColor} position={[-2.42, -0.08, 2.21]} />
+      <StatusIndicatorLed label="FAN" colorHex={fanLedColor} position={[-2.42, -0.23, 2.21]} />
+
+      {/* Out-of-band RJ-45 Console Port (Cisco blue CON port) */}
+      <ConsolePort3D
+        position={[-1.88, -0.02, 2.2]}
+        isHighlighted={hoveredHwId === 'console' || selectedHwId === 'console'}
+        onHover={onHoverHw}
+        onSelect={onSelectHw}
+      />
 
       {/* Port bank number silkscreen */}
       <mesh position={[0.42, 0, 2.22]}>
@@ -1044,10 +1150,14 @@ export default function Switch3DViewer({ switchData, ports, selectedIfIndex, onS
   );
 
   const activeHw = useMemo(() => {
-    const target = hoveredHw || (insideView ? selectedHw : null);
+    const target = hoveredHw || (insideView || selectedHw?.id === 'console' ? selectedHw : null);
     if (!target) return null;
     return hardwareItems.find((h) => h.id === target.id) || target;
   }, [hoveredHw, selectedHw, insideView, hardwareItems]);
+
+  const handleToggleHw = (hw) => {
+    setSelectedHw((prev) => (prev?.id === hw?.id ? null : hw));
+  };
 
   const physicalPorts = useMemo(
     () =>
@@ -1213,7 +1323,7 @@ export default function Switch3DViewer({ switchData, ports, selectedIfIndex, onS
             onHoverPort={setHoveredPort}
             onSelectPort={onSelectPort}
             onHoverHw={setHoveredHw}
-            onSelectHw={setSelectedHw}
+            onSelectHw={handleToggleHw}
           />
 
           <ContactShadows position={[0, -0.75, 0]} opacity={0.55} scale={14} blur={2.4} far={3} />
@@ -1253,7 +1363,7 @@ export default function Switch3DViewer({ switchData, ports, selectedIfIndex, onS
                 type="button"
                 onMouseEnter={() => setHoveredHw(hw)}
                 onMouseLeave={() => setHoveredHw(null)}
-                onClick={() => setSelectedHw(hw)}
+                onClick={() => handleToggleHw(hw)}
                 className={`px-2.5 py-1 rounded text-[11px] font-mono flex items-center gap-1.5 border transition ${
                   isSel
                     ? 'bg-cisco-cyan/20 text-cisco-cyan border-cisco-cyan/60'

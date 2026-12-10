@@ -7,17 +7,47 @@ import { logger } from '../utils/logger.js';
 
 export async function ensureDefaultAdmin() {
   const count = await User.countDocuments();
-  if (count > 0) return;
+  if (count === 0) {
+    const passwordHash = await bcrypt.hash(env.adminPassword, 12);
+    await User.create({
+      username: env.adminUsername,
+      email: env.adminEmail,
+      passwordHash,
+      role: 'admin',
+      isActive: true,
+    });
+    logger.info('Seeded default administrator user', { username: env.adminUsername });
+    return;
+  }
 
-  const passwordHash = await bcrypt.hash(env.adminPassword, 12);
-  await User.create({
-    username: env.adminUsername,
-    email: env.adminEmail,
-    passwordHash,
-    role: 'admin',
-    isActive: true,
-  });
-  logger.info('Seeded default administrator user', { username: env.adminUsername });
+  // Keep seeded admin credentials in sync with .env when explicitly configured
+  if (process.env.ADMIN_PASSWORD) {
+    const adminUser = await User.findOne({
+      $or: [{ username: env.adminUsername }, { email: env.adminEmail.toLowerCase() }, { role: 'admin' }],
+    }).sort({ createdAt: 1 });
+    if (adminUser) {
+      let changed = false;
+      if (adminUser.username !== env.adminUsername) {
+        adminUser.username = env.adminUsername;
+        changed = true;
+      }
+      if (adminUser.email !== env.adminEmail.toLowerCase()) {
+        adminUser.email = env.adminEmail.toLowerCase();
+        changed = true;
+      }
+      const matches = await bcrypt.compare(env.adminPassword, adminUser.passwordHash);
+      if (!matches) {
+        adminUser.passwordHash = await bcrypt.hash(env.adminPassword, 12);
+        changed = true;
+      }
+      if (changed) {
+        await adminUser.save();
+        logger.info('Synchronized administrator credentials from .env', {
+          username: adminUser.username,
+        });
+      }
+    }
+  }
 }
 
 export async function login(req, res, next) {
