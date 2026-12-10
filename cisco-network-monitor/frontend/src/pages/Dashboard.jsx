@@ -1,15 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Plus, ServerCrash } from 'lucide-react';
 import Switch3DViewer from '../components/switch3d/Switch3DViewer';
 import SwitchHealthAnalytics from '../components/charts/SwitchHealthAnalytics';
 import SwitchBandwidthChart from '../components/charts/SwitchBandwidthChart';
-import ConnectedDeviceFlowChart from '../components/topology/ConnectedDeviceFlowChart';
 import { PortDetailsInline } from '../components/ports/PortDetailsPanel';
 import AddSwitchModal from '../components/switch/AddSwitchModal';
-import { useLiveTopology } from '../hooks/useLiveTopology';
+import { useSwitchPorts } from '../hooks/useSwitchPorts';
 import { useNetwork } from '../context/NetworkContext';
-import api from '../services/api';
 import { formatBps, formatRelativeTime, formatSpeed, ledColorMeta } from '../utils/formatters';
 
 export default function Dashboard() {
@@ -18,12 +16,9 @@ export default function Dashboard() {
     selectedSwitchId,
     setSelectedSwitchId,
     recentAlerts,
-    portsBySwitch,
     refreshSummary,
     error,
   } = useNetwork();
-  const [fetchedPorts, setFetchedPorts] = useState([]);
-  const [selectedPort, setSelectedPort] = useState(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
 
   const activeSwitch = useMemo(
@@ -32,49 +27,11 @@ export default function Dashboard() {
   );
 
   const {
-    topology,
-    loading: topoLoading,
-    lastSyncAt: topoSyncAt,
-    refresh: refreshTopology,
-  } = useLiveTopology(activeSwitch?._id || null, Boolean(activeSwitch?._id));
-
-  useEffect(() => {
-    let active = true;
-    async function loadPorts() {
-      if (!activeSwitch?._id) {
-        setFetchedPorts([]);
-        return;
-      }
-      try {
-        const res = await api.get(`/switches/${activeSwitch._id}/ports`);
-        if (active) setFetchedPorts(res.data.ports || []);
-      } catch {
-        if (active) setFetchedPorts([]);
-      }
-    }
-    loadPorts();
-    return () => {
-      active = false;
-    };
-  }, [activeSwitch?._id]);
-
-  const livePorts = useMemo(() => {
-    if (!activeSwitch) return [];
-    return portsBySwitch[activeSwitch._id] || fetchedPorts;
-  }, [activeSwitch, portsBySwitch, fetchedPorts]);
-
-  const physicalPorts = useMemo(
-    () =>
-      livePorts
-        .filter((p) => p.isPhysical)
-        .sort((a, b) => (a.portNumber ?? a.ifIndex) - (b.portNumber ?? b.ifIndex)),
-    [livePorts]
-  );
-
-  const currentSelectedPort = useMemo(() => {
-    if (!selectedPort) return physicalPorts[0] || null;
-    return livePorts.find((p) => p.ifIndex === selectedPort.ifIndex) || physicalPorts[0] || selectedPort;
-  }, [selectedPort, livePorts, physicalPorts]);
+    livePorts,
+    physicalPorts,
+    currentSelectedPort,
+    setSelectedPort,
+  } = useSwitchPorts(activeSwitch?._id);
 
   return (
     <div className="space-y-6">
@@ -185,16 +142,6 @@ export default function Dashboard() {
           <SwitchHealthAnalytics switchId={activeSwitch?._id} switchName={activeSwitch?.name} />
 
           <SwitchBandwidthChart switchId={activeSwitch?._id} switchName={activeSwitch?.name} />
-
-          <ConnectedDeviceFlowChart
-            nodes={topology.nodes}
-            edges={topology.edges}
-            loading={topoLoading}
-            lastSyncAt={topoSyncAt}
-            onRefresh={refreshTopology}
-            title={`Connected Device Flow (${activeSwitch?.name || 'Switch'})`}
-            heightClass="h-[460px]"
-          />
 
           <div className="enterprise-panel p-5">
             <div className="flex items-center justify-between mb-4">

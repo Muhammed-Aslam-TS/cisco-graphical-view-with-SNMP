@@ -7,6 +7,7 @@ import { NetworkNeighbor } from '../models/NetworkNeighbor.js';
 import { Alert } from '../models/Alert.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { recordAudit } from '../services/auditService.js';
+import { probeDevicePortal } from '../services/devicePortalService.js';
 import { enrichPortsWithDiscovery } from '../utils/portEnricher.js';
 
 export async function getDashboardSummary(_req, res, next) {
@@ -450,6 +451,33 @@ export async function resolveAlert(req, res, next) {
     });
 
     return res.json({ alert });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function checkDevicePortal(req, res, next) {
+  try {
+    const { ipAddress, protocol, port, path, username, password } = req.body;
+    const result = await probeDevicePortal({
+      ipAddress,
+      protocol,
+      port,
+      path,
+      username,
+      password,
+    });
+
+    await recordAudit({
+      user: req.user,
+      action: 'DEVICE_PORTAL_CHECK',
+      resource: 'NetworkDevice',
+      resourceId: ipAddress,
+      ipAddress: req.ip,
+      details: { targetIp: ipAddress, protocol, port, reachable: result.reachable },
+    });
+
+    return res.json(result);
   } catch (err) {
     return next(err);
   }
